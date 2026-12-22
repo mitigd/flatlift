@@ -101,7 +101,7 @@ static uint64_t availableMemoryMiB(){
 #endif
 }
 unsigned buildJobs(){
-    // One compile of a large generated file peaks near 300 MiB; 1 GiB leaves room
+    // One -O2 compile of a large generated file peaks near 530 MiB; 1 GiB leaves room
     // for ports with bigger files and for the rest of the system.
     int cores=SDL_GetNumLogicalCPUCores();
     uint64_t jobs=cores>1?uint64_t(cores)/2:1;
@@ -258,7 +258,7 @@ void Build::start(fs::path port,fs::path flatlift,fs::path game,fs::path data,co
                     for(size_t i;(i=next++)<sources.size();){
                         {std::lock_guard lock(failMutex);if(failure) return;}
                         try{
-                            std::vector<std::string> compile{u8(sources[i].extension()==".cpp"?cxx:cc),"-O1","-fno-strict-aliasing","-Wno-incompatible-pointer-types","-I"+u8(flatlift/"runtime"),"-I"+u8(flatlift/"runtime/ntdll"),"-I"+u8(gen),"-c",u8(sources[i]),"-o",objects[i]};
+                            std::vector<std::string> compile{u8(sources[i].extension()==".cpp"?cxx:cc),"-O2","-fwrapv","-fno-strict-aliasing","-Wno-incompatible-pointer-types","-I"+u8(flatlift/"runtime"),"-I"+u8(flatlift/"runtime/ntdll"),"-I"+u8(gen),"-c",u8(sources[i]),"-o",objects[i]};
                             if(sources[i].extension()==".cpp") compile.insert(compile.begin()+1,"-std=c++20");
                             compile.insert(compile.end()-4,"-I"+u8(sdk/"include"));
                             command(compile,port,toolDir,cc,cxx,false);
@@ -284,7 +284,7 @@ void Build::start(fs::path port,fs::path flatlift,fs::path game,fs::path data,co
 #ifdef _WIN32
             if(executable.extension()!=".exe") executable+=".exe";
 #endif
-            update(4,"Linking game…");std::vector<std::string> link{u8(cxx),"-O1"};link.insert(link.end(),objects.begin(),objects.end());
+            update(4,"Linking game…");std::vector<std::string> link{u8(cxx),"-O2"};link.insert(link.end(),objects.begin(),objects.end());
 #ifdef _WIN32
             // C++ runtime and winpthreads linked in; SDL3 and SDL3_ttf ship beside the game.
             link.insert(link.end(),{u8(rt),u8(menu),"-L"+u8(sdk/"lib"),"-lSDL3_ttf","-lSDL3","-lfreetype","-lvulkan-1",
