@@ -1,0 +1,23 @@
+#version 450
+
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_samplerless_texture_functions : require
+
+#define FFX_GPU 1
+#define FFX_GLSL 1
+#define FFX_HALF 0
+#define FFX_FSR1_OPTION_APPLY_RCAS 1
+
+#define FSR1_BIND_SRV_INPUT_COLOR                0
+#define FSR1_BIND_UAV_INTERNAL_UPSCALED_COLOR 2000
+#define FSR1_BIND_CB_FSR1                     3000
+
+#include "fsr1/ffx_fsr1_callbacks_glsl.h"
+#include "fsr1/ffx_fsr1_easu.h"
+
+layout (local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+void main()
+{
+    EASU(gl_LocalInvocationID.xyz, gl_WorkGroupID.xyz, gl_GlobalInvocationID.xyz);
+}

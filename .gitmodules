@@ -1,0 +1,6 @@
+[submodule "third_party/wine"]
+	path = third_party/wine
+	url = https://gitlab.winehq.org/wine/wine.git
+[submodule "third_party/dxvk"]
+	path = third_party/dxvk
+	url = https://github.com/doitsujin/dxvk.git

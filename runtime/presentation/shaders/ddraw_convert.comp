@@ -1,0 +1,102 @@
+#version 450
+
+// DDraw surface pixel conversion compute shader.
+// Converts 8-bit indexed (palette) or 16-bit masked (RGB 565/555/1555)
+// surfaces to RGBA8 output image. 32-bit surfaces skip compute path
+// and go through direct copy on host.
+
+layout(local_size_x = 16, local_size_y = 16) in;
+
+// --- Raw pixel data, packed as uint32 words (4 bytes/word) ---
+layout(set = 0, binding = 0, std430) readonly buffer RawPixels {
+    uint data[];
+} rawBuf;
+
+// --- Palette: 256 uint32 RGBA entries, packed 0xAABBGGRR ---
+layout(set = 0, binding = 1, std430) readonly buffer Palette {
+    uint data[];
+} palBuf;
+
+// --- Output RGBA8 storage image ---
+layout(set = 0, binding = 2, rgba8) writeonly uniform image2D outImg;
+
+// --- Push constants (≤128 bytes guaranteed) ---
+layout(push_constant) uniform PushConsts {
+    uint width;        // pixel width of surface
+    uint height;       // pixel height of surface
+    uint pitch;        // bytes per row in raw buffer
+    uint bpp;          // 8 or 16 (32 handled on host)
+    uint rMask;        // for 16bpp
+    uint gMask;
+    uint bMask;
+    uint hasPalette;   // 0 or 1 (for 8bpp)
+} pc;
+
+// --- Helpers ---
+
+// Extract byte at byteOffset from packed uint32 buffer
+uint extractByte(uint offs) {
+    uint w = rawBuf.data[offs >> 2];
+    return (w >> ((offs & 3) << 3)) & 0xFFu;
+}
+
+// Extract little-endian uint16 at byteOffset from packed uint32 buffer
+uint extractShort(uint offs) {
+    uint wi = offs >> 2;
+    uint shift = (offs & 3) << 3;
+    uint w = rawBuf.data[wi];
+    if (shift <= 16) {
+        return (w >> shift) & 0xFFFFu;
+    } else {
+        // Crosses word boundary — grab byte from next word
+        uint w2 = rawBuf.data[wi + 1];
+        return (w >> 24) | ((w2 & 0xFFu) << 8);
+    }
+}
+
+// Expand a masked channel to [0, 255]
+uint expandMasked(uint pixel, uint mask) {
+    if (mask == 0) return 0u;
+    uint shift = 0u;
+    while (((mask >> shift) & 1u) == 0u) shift++;
+    uint maxVal = mask >> shift;
+    if (maxVal == 0) return 0u;
+    uint val = (pixel & mask) >> shift;
+    return (val * 255u) / maxVal;
+}
+
+// --- Main ---
+
+void main() {
+    uint x = gl_GlobalInvocationID.x;
+    uint y = gl_GlobalInvocationID.y;
+    if (x >= pc.width || y >= pc.height) return;
+
+    uint r, g, b, a;
+    a = 255u;
+
+    if (pc.bpp == 8u) {
+        uint idx = extractByte(y * pc.pitch + x);
+        if (pc.hasPalette != 0u) {
+            uint pe = palBuf.data[idx];   // 0xAABBGGRR
+            r =  pe        & 0xFFu;
+            g = (pe >>  8) & 0xFFu;
+            b = (pe >> 16) & 0xFFu;
+            a = (pe >> 24) & 0xFFu;
+        } else {
+            r = g = b = 0u;
+        }
+    } else {
+        // 16bpp
+        uint pixel = extractShort(y * pc.pitch + x * 2u);
+        r = expandMasked(pixel, pc.rMask);
+        g = expandMasked(pixel, pc.gMask);
+        b = expandMasked(pixel, pc.bMask);
+    }
+
+    imageStore(outImg, ivec2(int(x), int(y)),
+               vec4(float(r) / 255.0,
+                    float(g) / 255.0,
+                    float(b) / 255.0,
+                    float(a) / 255.0));
+}

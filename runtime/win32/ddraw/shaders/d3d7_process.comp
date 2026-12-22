@@ -1,0 +1,69 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// IDirect3DVertexBuffer7::ProcessVertices on the GPU: transforms untransformed
+// (D3DFVF_XYZ) source vertices to screen space and, for D3DVOP_LIGHT, lights
+// them with the same code the draw path uses (d3d7_tnl_common.glsl).
+// The host (ProcessVerticesGpu in d3d_internal.cpp) copies the result into the
+// destination buffer's own layout.
+//
+// Rebuild after editing: tools/embed-shaders.sh (writes d3d7_process_comp.h).
+
+#define TNL_SET 0
+#define TNL_BINDING 0
+#include "d3d7_tnl_common.glsl"
+
+layout(local_size_x = 64) in;
+
+// The source vertices as the game laid them out (all fields are DWORDs).
+layout(std430, set = 0, binding = 1) readonly buffer Src { uint src[]; };
+// Per vertex: screen x, y, z, rhw, then the lit diffuse and specular as D3DCOLORs.
+layout(std430, set = 0, binding = 2) writeonly buffer Dst { uint dst[]; };
+
+// Matches ProcessParams in d3d_internal.cpp.
+layout(push_constant) uniform Params {
+    vec4 vp;           // viewport x, y, width, height
+    vec2 depth;        // viewport minZ, maxZ
+    uint count;
+    uint stride;       // source stride in DWORDs
+    uint normalWord;   // DWORD offsets within a source vertex
+    uint diffuseWord;
+    uint light;        // 1: D3DVOP_LIGHT with lighting on
+    float specAlpha;   // the specular colour's alpha: the material's specular alpha
+} p;
+
+// D3DCOLOR (0xAARRGGBB) from an RGBA colour.
+uint packD3DColor(vec4 c) {
+    return packUnorm4x8(clamp(vec4(c.b, c.g, c.r, c.a), 0.0, 1.0));
+}
+
+void main() {
+    const uint i = gl_GlobalInvocationID.x;
+    if (i >= p.count) return;
+    const uint b = i * p.stride;
+    const vec3 pos = vec3(uintBitsToFloat(src[b]), uintBitsToFloat(src[b + 1u]), uintBitsToFloat(src[b + 2u]));
+
+    // D3D7 projection maps clip z to [0, 1]; screen y grows downward.
+    const vec4 clip = u.wvp * vec4(pos, 1.0);
+    const float rhw = clip.w != 0.0 ? 1.0 / clip.w : 1.0;
+    const vec3 ndc = clip.xyz * rhw;
+    const uint o = i * 6u;
+    dst[o + 0u] = floatBitsToUint(p.vp.x + p.vp.z * (ndc.x + 1.0) * 0.5);
+    dst[o + 1u] = floatBitsToUint(p.vp.y + p.vp.w * (1.0 - ndc.y) * 0.5);
+    dst[o + 2u] = floatBitsToUint(p.depth.x + (p.depth.y - p.depth.x) * ndc.z);
+    dst[o + 3u] = floatBitsToUint(rhw);
+
+    if (p.light == 0u) return;
+    const uint f = u.flags.x;
+    vec3 nrm = vec3(0.0);
+    if ((f & kFNormal) != 0u) {
+        const uint n = b + p.normalWord;
+        nrm = vec3(uintBitsToFloat(src[n]), uintBitsToFloat(src[n + 1u]), uintBitsToFloat(src[n + 2u]));
+    }
+    // The vertex diffuse is only the emissive material source here (COLORVERTEX).
+    vec3 emis = vec3(0.0);
+    if ((f & kFEmissiveVC) != 0u && (f & kFDiffuse) != 0u) emis = unpackUnorm4x8(src[b + p.diffuseWord]).zyx;
+    vec4 color, specular;
+    lightVertex(pos, nrm, emis, color, specular);
+    dst[o + 4u] = packD3DColor(color);
+    dst[o + 5u] = packD3DColor(vec4(specular.rgb, p.specAlpha));
+}

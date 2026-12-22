@@ -1,0 +1,7 @@
+LIBRARY winmm.dll
+EXPORTS
+  timeBeginPeriod=kernel32.timeBeginPeriod
+  timeEndPeriod=kernel32.timeEndPeriod
+  timeGetDevCaps=kernel32.timeGetDevCaps
+  timeGetSystemTime=kernel32.timeGetSystemTime
+  timeGetTime=kernel32.timeGetTime

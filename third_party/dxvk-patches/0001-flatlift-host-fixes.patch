@@ -1,0 +1,79 @@
+Flatlift changes to DXVK 2.7.1
+
+- d3d9_adapter: list 32 bpp host modes for 16 bpp formats; hosts only report
+  32 bpp desktop modes, but Windows lists every mode at 16 bpp and some games
+  require one.
+- d3d9_swapchain (Windows builds): keep partial presents on Vulkan instead of
+  the GDI fallback.
+- dxvk_swapchain_blitter: clear around an unscaled, centered image.
+- util_env: DXVK_EXE_PATH override and backslash paths, so app profiles match
+  the hosted Windows program.
+
+--- a/src/d3d9/d3d9_adapter.cpp
++++ b/src/d3d9/d3d9_adapter.cpp
+@@ -955,8 +955,12 @@
+       if (devMode.interlaced)
+         continue;
+ 
+-      // Skip modes with incompatible formats
+-      if (devMode.bitsPerPixel != GetMonitorFormatBpp(Format))
++      // Skip modes with incompatible formats. Hosts only report 32 bpp desktop
++      // modes, but Windows still lists every mode at 16 bpp and some games
++      // (GTA III) require one, so offer 32 bpp modes for 16 bpp formats too.
++      const uint32_t formatBpp = GetMonitorFormatBpp(Format);
++      if (devMode.bitsPerPixel != formatBpp
++       && !(formatBpp == 16 && devMode.bitsPerPixel == 32))
+         continue;
+ 
+       if (!forcedRatio.undefined() &&
+--- a/src/d3d9/d3d9_swapchain.cpp
++++ b/src/d3d9/d3d9_swapchain.cpp
+@@ -180,7 +180,9 @@
+     }
+ 
+ #ifdef _WIN32
+-    const bool useGDIFallback = m_partialCopy && !SwapWithFrontBuffer();
++    // Hosts pass centered destination rectangles for scaling. Keep these
++    // presents on Vulkan so overlays drawn into the frame are not lost.
++    const bool useGDIFallback = false;
+     if (useGDIFallback)
+       return PresentImageGDI(m_window);
+ #endif
+--- a/src/dxvk/dxvk_swapchain_blitter.cpp
++++ b/src/dxvk/dxvk_swapchain_blitter.cpp
+@@ -98,7 +98,9 @@
+     attachmentInfo.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+     attachmentInfo.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+ 
+-    if (srcRect.extent != dstRect.extent)
++    // Also clear around an unscaled, centered 1x integer image.
++    if (srcRect.extent != dstRect.extent || dstRect.offset.x || dstRect.offset.y
++     || dstRect.extent.width != dstExtent.width || dstRect.extent.height != dstExtent.height)
+       attachmentInfo.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+ 
+     VkRenderingInfo renderInfo = { VK_STRUCTURE_TYPE_RENDERING_INFO };
+--- a/src/util/util_env.cpp
++++ b/src/util/util_env.cpp
+@@ -55,7 +55,8 @@
+ 
+   std::string getExeName() {
+     std::string fullPath = getExePath();
+-    auto n = fullPath.find_last_of(env::PlatformDirSlash);
++    // A host-provided Windows path (DXVK_EXE_PATH) uses backslashes.
++    auto n = fullPath.find_last_of("/\\");
+     
+     return (n != std::string::npos)
+       ? fullPath.substr(n + 1)
+@@ -77,6 +78,12 @@
+ 
+ 
+   std::string getExePath() {
++    // An emulator hosting a Windows program sets this to the program's own
++    // path, so app profiles and [app.exe] config sections match it.
++    std::string overridePath = getEnvVar("DXVK_EXE_PATH");
++    if (!overridePath.empty())
++      return overridePath;
++
+ #if defined(_WIN32)
+     std::vector<WCHAR> exePath;
+     exePath.resize(MAX_PATH + 1);

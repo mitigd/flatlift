@@ -1,0 +1,9 @@
+LIBRARY "msasn1.dll"
+EXPORTS
+  ASN1_CloseDecoder@4
+  ASN1_CloseEncoder@4
+  ASN1_CloseModule@4
+  ASN1_CreateDecoder@20
+  ASN1_CreateEncoder@20
+  ASN1_CreateModule@36
+  ASN1_Decode@24

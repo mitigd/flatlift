@@ -1,0 +1,11 @@
+LIBRARY "mmdevapi.dll"
+EXPORTS
+  ActivateAudioInterfaceAsync=ActivateAudioInterfaceAsync@20 @17
+  DllCanUnloadNow=DllCanUnloadNow@0
+  DllGetClassObject=DllGetClassObject@12
+  DllRegisterServer=DllRegisterServer@0
+  DllUnregisterServer=DllUnregisterServer@0
+  DriverProc=DriverProc@20
+  auxMessage=auxMessage@20
+  midMessage=midMessage@20
+  modMessage=modMessage@20

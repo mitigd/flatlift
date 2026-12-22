@@ -1,0 +1,25 @@
+#version 450
+// Direct flip of a 16-bit flip chain: the GPU front copy holds the RGBA8 render
+// target, but the 16-bit CPU path writes it back as 565/555 (truncating, as
+// ConvertRowRgbaTo565) and presents that through ddraw_convert.comp ((v * 255) / max).
+// Doing both here makes the direct flip show exactly the pixels the CPU path shows.
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(set = 0, binding = 0, rgba8) uniform image2D img;
+
+layout(push_constant) uniform Push {
+    uint width;
+    uint height;
+    uint is555;
+} pc;
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (p.x >= int(pc.width) || p.y >= int(pc.height)) return;
+    uvec4 c = uvec4(round(imageLoad(img, p) * 255.0));
+    uint gBits = pc.is555 != 0u ? 5u : 6u;
+    uint gMax = (1u << gBits) - 1u;
+    uint r = c.r >> 3, g = c.g >> (8u - gBits), b = c.b >> 3;
+    vec3 o = vec3(float((r * 255u) / 31u), float((g * 255u) / gMax), float((b * 255u) / 31u)) / 255.0;
+    imageStore(img, p, vec4(o, 1.0));
+}

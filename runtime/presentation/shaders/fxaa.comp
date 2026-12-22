@@ -1,0 +1,171 @@
+#version 450
+
+// FXAA 3.11 Quality (compute shader pass at native source resolution).
+// Reads via bilinear sampler (binding 0) and writes anti-aliased RGBA8 (binding 1).
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D u_input;
+layout(set = 0, binding = 1, rgba8) uniform writeonly image2D rw_output;
+
+layout(push_constant) uniform PushConsts {
+    uvec2 imgSize;
+    vec2  rcpFrame;
+    float subpix;
+    float edgeThreshold;
+    float edgeThresholdMin;
+    float preserveText;
+} pc;
+
+float fxaaLuma(vec3 rgb) {
+    return dot(rgb, vec3(0.299, 0.587, 0.114));
+}
+
+void main() {
+    ivec2 ipos = ivec2(gl_GlobalInvocationID.xy);
+    if (ipos.x >= int(pc.imgSize.x) || ipos.y >= int(pc.imgSize.y)) return;
+
+    vec2 posM = (vec2(ipos) + 0.5) * pc.rcpFrame;
+    vec4 rgbyM = textureLod(u_input, posM, 0.0);
+    float lumaM = fxaaLuma(rgbyM.rgb);
+
+    float lumaN = fxaaLuma(textureLodOffset(u_input, posM, 0.0, ivec2( 0, -1)).rgb);
+    float lumaS = fxaaLuma(textureLodOffset(u_input, posM, 0.0, ivec2( 0,  1)).rgb);
+    float lumaW = fxaaLuma(textureLodOffset(u_input, posM, 0.0, ivec2(-1,  0)).rgb);
+    float lumaE = fxaaLuma(textureLodOffset(u_input, posM, 0.0, ivec2( 1,  0)).rgb);
+
+    float rangeMin = min(lumaM, min(min(lumaN, lumaS), min(lumaW, lumaE)));
+    float rangeMax = max(lumaM, max(max(lumaN, lumaS), max(lumaW, lumaE)));
+    float range = rangeMax - rangeMin;
+
+    // Early exit on low-contrast areas
+    if (range < max(pc.edgeThresholdMin, rangeMax * pc.edgeThreshold)) {
+        imageStore(rw_output, ipos, rgbyM);
+        return;
+    }
+
+    float lumaNW = fxaaLuma(textureLodOffset(u_input, posM, 0.0, ivec2(-1, -1)).rgb);
+    float lumaNE = fxaaLuma(textureLodOffset(u_input, posM, 0.0, ivec2( 1, -1)).rgb);
+    float lumaSW = fxaaLuma(textureLodOffset(u_input, posM, 0.0, ivec2(-1,  1)).rgb);
+    float lumaSE = fxaaLuma(textureLodOffset(u_input, posM, 0.0, ivec2( 1,  1)).rgb);
+
+    float lumaNS = lumaN + lumaS;
+    float lumaWE = lumaW + lumaE;
+    float subpixRcpRange = 1.0 / range;
+    float subpixNSWE = lumaNS + lumaWE;
+    float edgeHorz1 = (-2.0 * lumaM) + lumaNS;
+    float edgeVert1 = (-2.0 * lumaM) + lumaWE;
+
+    float lumaNESE = lumaNE + lumaSE;
+    float lumaNWNE = lumaNW + lumaNE;
+    float edgeHorz2 = (-2.0 * lumaE) + lumaNESE;
+    float edgeVert2 = (-2.0 * lumaN) + lumaNWNE;
+
+    float lumaNWSW = lumaNW + lumaSW;
+    float lumaSWSE = lumaSW + lumaSE;
+    float edgeHorz4 = (abs(edgeHorz1) * 2.0) + abs(edgeHorz2);
+    float edgeVert4 = (abs(edgeVert1) * 2.0) + abs(edgeVert2);
+    float edgeHorz3 = (-2.0 * lumaW) + lumaNWSW;
+    float edgeVert3 = (-2.0 * lumaS) + lumaSWSE;
+    float edgeHorz = abs(edgeHorz3) + edgeHorz4;
+    float edgeVert = abs(edgeVert3) + edgeVert4;
+
+    float subpixNWSWNESE = lumaNWSW + lumaNESE;
+    float lengthSign = pc.rcpFrame.x;
+    bool horzSpan = edgeHorz >= edgeVert;
+    float subpixA = subpixNSWE * 2.0 + subpixNWSWNESE;
+
+    if (!horzSpan) lumaN = lumaW;
+    if (!horzSpan) lumaS = lumaE;
+    if (horzSpan) lengthSign = pc.rcpFrame.y;
+
+    // 1px thin-stroke discriminator: center pixel is a local peak/valley
+    // (both perpendicular neighbors differ in the same direction).
+    float dPerpA = lumaN - lumaM;
+    float dPerpB = lumaS - lumaM;
+    bool thinStroke = (dPerpA * dPerpB > 0.0) && (min(abs(dPerpA), abs(dPerpB)) > range * 0.25);
+    if (pc.preserveText > 0.5 && thinStroke) {
+        imageStore(rw_output, ipos, rgbyM);
+        return;
+    }
+    float subpixB = (subpixA * (1.0 / 12.0)) - lumaM;
+
+    float gradientN = lumaN - lumaM;
+    float gradientS = lumaS - lumaM;
+    float lumaNN = lumaN + lumaM;
+    float lumaSS = lumaS + lumaM;
+    bool pairN = abs(gradientN) >= abs(gradientS);
+    float gradient = max(abs(gradientN), abs(gradientS));
+    if (pairN) lengthSign = -lengthSign;
+    float subpixC = clamp(abs(subpixB) * subpixRcpRange, 0.0, 1.0);
+
+    vec2 posB = posM;
+    vec2 offNP;
+    offNP.x = (!horzSpan) ? 0.0 : pc.rcpFrame.x;
+    offNP.y = ( horzSpan) ? 0.0 : pc.rcpFrame.y;
+    if (!horzSpan) posB.x += lengthSign * 0.5;
+    if ( horzSpan) posB.y += lengthSign * 0.5;
+
+    vec2 posN = posB - offNP;
+    vec2 posP = posB + offNP;
+    float subpixD = ((-2.0) * subpixC) + 3.0;
+    float lumaEndN = fxaaLuma(textureLod(u_input, posN, 0.0).rgb);
+    float subpixE = subpixC * subpixC;
+    float lumaEndP = fxaaLuma(textureLod(u_input, posP, 0.0).rgb);
+
+    if (!pairN) lumaNN = lumaSS;
+    float gradientScaled = gradient * (1.0 / 4.0);
+    float lumaMM = lumaM - lumaNN * 0.5;
+    float subpixF = subpixD * subpixE;
+    bool lumaMLTZero = lumaMM < 0.0;
+
+    lumaEndN -= lumaNN * 0.5;
+    lumaEndP -= lumaNN * 0.5;
+    bool doneN = abs(lumaEndN) >= gradientScaled;
+    bool doneP = abs(lumaEndP) >= gradientScaled;
+    if (!doneN) posN -= offNP * 1.5;
+    bool doneNP = (!doneN) || (!doneP);
+    if (!doneP) posP += offNP * 1.5;
+
+    const float steps[10] = float[10](2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 4.0, 8.0);
+    for (int i = 0; i < 10 && doneNP; ++i) {
+        if (!doneN) lumaEndN = fxaaLuma(textureLod(u_input, posN, 0.0).rgb) - lumaNN * 0.5;
+        if (!doneP) lumaEndP = fxaaLuma(textureLod(u_input, posP, 0.0).rgb) - lumaNN * 0.5;
+        doneN = abs(lumaEndN) >= gradientScaled;
+        doneP = abs(lumaEndP) >= gradientScaled;
+        if (!doneN) posN -= offNP * steps[i];
+        doneNP = (!doneN) || (!doneP);
+        if (!doneP) posP += offNP * steps[i];
+    }
+
+    float dstN = horzSpan ? (posM.x - posN.x) : (posM.y - posN.y);
+    float dstP = horzSpan ? (posP.x - posM.x) : (posP.y - posM.y);
+    bool goodSpanN = (lumaEndN < 0.0) != lumaMLTZero;
+    float spanLength = dstP + dstN;
+    if (pc.preserveText > 0.5) {
+        float spanPx = spanLength / (horzSpan ? pc.rcpFrame.x : pc.rcpFrame.y);
+        if (spanPx <= 3.5) {
+            imageStore(rw_output, ipos, rgbyM);
+            return;
+        }
+    }
+    bool goodSpanP = (lumaEndP < 0.0) != lumaMLTZero;
+    float spanLengthRcp = 1.0 / spanLength;
+
+    bool directionN = dstN < dstP;
+    float dst = min(dstN, dstP);
+    bool goodSpan = directionN ? goodSpanN : goodSpanP;
+    float subpixG = subpixF * subpixF;
+    float pixelOffset = (dst * (-spanLengthRcp)) + 0.5;
+    float subpixH = subpixG * pc.subpix;
+
+    float pixelOffsetGood = goodSpan ? pixelOffset : 0.0;
+    float pixelOffsetSubpix = max(pixelOffsetGood, subpixH);
+
+    vec2 finalPos = posM;
+    if (!horzSpan) finalPos.x += pixelOffsetSubpix * lengthSign;
+    if ( horzSpan) finalPos.y += pixelOffsetSubpix * lengthSign;
+
+    vec3 finalRgb = textureLod(u_input, finalPos, 0.0).rgb;
+    imageStore(rw_output, ipos, vec4(finalRgb, rgbyM.a));
+}

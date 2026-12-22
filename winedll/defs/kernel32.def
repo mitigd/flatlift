@@ -1,0 +1,1320 @@
+LIBRARY "kernel32.dll"
+EXPORTS
+  AcquireSRWLockExclusive@4 = NTDLL.RtlAcquireSRWLockExclusive
+  AcquireSRWLockShared@4 = NTDLL.RtlAcquireSRWLockShared
+  ActivateActCtx = kernelbase.ActivateActCtx
+  AddAtomA@4
+  AddAtomW@4
+  AddConsoleAliasA = kernelbase.AddConsoleAliasA
+  AddConsoleAliasW = kernelbase.AddConsoleAliasW
+  AddDllDirectory = kernelbase.AddDllDirectory
+  AddRefActCtx = kernelbase.AddRefActCtx
+  AddVectoredContinueHandler = NTDLL.RtlAddVectoredContinueHandler
+  AddVectoredExceptionHandler = NTDLL.RtlAddVectoredExceptionHandler
+  AllocConsole = kernelbase.AllocConsole
+  AllocSLCallback = krnl386.exe16.AllocSLCallback
+  AllocateUserPhysicalPages = kernelbase.AllocateUserPhysicalPages
+  AllocateUserPhysicalPagesNuma = kernelbase.AllocateUserPhysicalPagesNuma
+  ApplicationRecoveryFinished@4
+  ApplicationRecoveryInProgress@4
+  AppPolicyGetMediaFoundationCodecLoading = kernelbase.AppPolicyGetMediaFoundationCodecLoading
+  AppPolicyGetWindowingModel = kernelbase.AppPolicyGetWindowingModel
+  AreFileApisANSI = kernelbase.AreFileApisANSI
+  AssignProcessToJobObject@8
+  AttachConsole = kernelbase.AttachConsole
+  BackupRead@28
+  BackupSeek@24
+  BackupWrite@28
+  BaseFlushAppcompatCache = kernelbase.BaseFlushAppcompatCache
+  BaseGetNamedObjectDirectory = kernelbase.BaseGetNamedObjectDirectory
+  Beep = kernelbase.Beep
+  BeginUpdateResourceA@8
+  BeginUpdateResourceW@8
+  BindIoCompletionCallback@12
+  BuildCommDCBA@8
+  BuildCommDCBAndTimeoutsA@12
+  BuildCommDCBAndTimeoutsW@12
+  BuildCommDCBW@8
+  CallbackMayRunLong = kernelbase.CallbackMayRunLong
+  CallNamedPipeA@28
+  CallNamedPipeW = kernelbase.CallNamedPipeW
+  CancelIo = kernelbase.CancelIo
+  CancelIoEx = kernelbase.CancelIoEx
+  CancelSynchronousIo = kernelbase.CancelSynchronousIo
+  CancelThreadpoolIo = NTDLL.TpCancelAsyncIoOperation
+  CancelTimerQueueTimer@8
+  CancelWaitableTimer = kernelbase.CancelWaitableTimer
+  ChangeTimerQueueTimer = kernelbase.ChangeTimerQueueTimer
+  CheckNameLegalDOS8Dot3A@20
+  CheckNameLegalDOS8Dot3W@20
+  CheckRemoteDebuggerPresent = kernelbase.CheckRemoteDebuggerPresent
+  ClearCommBreak = kernelbase.ClearCommBreak
+  ClearCommError = kernelbase.ClearCommError
+  CloseConsoleHandle@4
+  CloseHandle = kernelbase.CloseHandle
+  CloseProfileUserMapping@0
+  ClosePseudoConsole = kernelbase.ClosePseudoConsole
+  CloseThreadpool = NTDLL.TpReleasePool
+  CloseThreadpoolCleanupGroup = NTDLL.TpReleaseCleanupGroup
+  CloseThreadpoolCleanupGroupMembers = NTDLL.TpReleaseCleanupGroupMembers
+  CloseThreadpoolIo = NTDLL.TpReleaseIoCompletion
+  CloseThreadpoolTimer = NTDLL.TpReleaseTimer
+  CloseThreadpoolWait = NTDLL.TpReleaseWait
+  CloseThreadpoolWork = NTDLL.TpReleaseWork
+  CmdBatNotification@4
+  CommConfigDialogA@12
+  CommConfigDialogW@12
+  CompareFileTime = kernelbase.CompareFileTime
+  CompareStringA = kernelbase.CompareStringA
+  CompareStringEx = kernelbase.CompareStringEx
+  CompareStringOrdinal = kernelbase.CompareStringOrdinal
+  CompareStringW = kernelbase.CompareStringW
+  ConnectNamedPipe = kernelbase.ConnectNamedPipe
+  ContinueDebugEvent = kernelbase.ContinueDebugEvent
+  ConvertDefaultLocale = kernelbase.ConvertDefaultLocale
+  ConvertFiberToThread = kernelbase.ConvertFiberToThread
+  ConvertThreadToFiber = kernelbase.ConvertThreadToFiber
+  ConvertThreadToFiberEx = kernelbase.ConvertThreadToFiberEx
+  ConvertToGlobalHandle@4
+  CopyContext = kernelbase.CopyContext
+  CopyFile2 = kernelbase.CopyFile2
+  CopyFileA@12
+  CopyFileExA@24
+  CopyFileExW = kernelbase.CopyFileExW
+  CopyFileW = kernelbase.CopyFileW
+  CopyLZFile = LZCopy@8
+  CreateActCtxA@4
+  CreateActCtxW = kernelbase.CreateActCtxW
+  CreateBoundaryDescriptorA@8
+  CreateBoundaryDescriptorW = kernelbase.CreateBoundaryDescriptorW
+  CreateConsoleScreenBuffer = kernelbase.CreateConsoleScreenBuffer
+  CreateDirectoryA = kernelbase.CreateDirectoryA
+  CreateDirectoryExA@12
+  CreateDirectoryExW = kernelbase.CreateDirectoryExW
+  CreateDirectoryTransactedA@16
+  CreateDirectoryTransactedW@16
+  CreateDirectoryW = kernelbase.CreateDirectoryW
+  CreateEventA = kernelbase.CreateEventA
+  CreateEventExA = kernelbase.CreateEventExA
+  CreateEventExW = kernelbase.CreateEventExW
+  CreateEventW = kernelbase.CreateEventW
+  CreateFiber = kernelbase.CreateFiber
+  CreateFiberEx = kernelbase.CreateFiberEx
+  CreateFile2 = kernelbase.CreateFile2
+  CreateFileA = kernelbase.CreateFileA
+  CreateFileTransactedA@40
+  CreateFileMappingA@24
+  CreateFileMappingFromApp = kernelbase.CreateFileMappingFromApp
+  CreateFileMappingNumaW = kernelbase.CreateFileMappingNumaW
+  CreateFileMappingW = kernelbase.CreateFileMappingW
+  CreateFileW = kernelbase.CreateFileW
+  CreateFileTransactedW@40
+  CreateHardLinkA = kernelbase.CreateHardLinkA
+  CreateHardLinkTransactedA@16
+  CreateHardLinkTransactedW@16
+  CreateHardLinkW = kernelbase.CreateHardLinkW
+  CreateIoCompletionPort = kernelbase.CreateIoCompletionPort
+  CreateJobObjectA@8
+  CreateJobObjectW@8
+  CreateMailslotA@16
+  CreateMailslotW@16
+  CreateMemoryResourceNotification = kernelbase.CreateMemoryResourceNotification
+  CreateMutexA = kernelbase.CreateMutexA
+  CreateMutexExA = kernelbase.CreateMutexExA
+  CreateMutexExW = kernelbase.CreateMutexExW
+  CreateMutexW = kernelbase.CreateMutexW
+  CreateNamedPipeA@32
+  CreateNamedPipeW = kernelbase.CreateNamedPipeW
+  CreatePipe = kernelbase.CreatePipe
+  CreateProcessA = kernelbase.CreateProcessA
+  CreateProcessAsUserA = kernelbase.CreateProcessAsUserA
+  CreateProcessAsUserW = kernelbase.CreateProcessAsUserW
+  CreateProcessInternalA = kernelbase.CreateProcessInternalA
+  CreateProcessInternalW = kernelbase.CreateProcessInternalW
+  CreateProcessW = kernelbase.CreateProcessW
+  CreatePseudoConsole = kernelbase.CreatePseudoConsole
+  CreateRemoteThread = kernelbase.CreateRemoteThread
+  CreateRemoteThreadEx = kernelbase.CreateRemoteThreadEx
+  CreateSemaphoreA@16
+  CreateSemaphoreExA@24
+  CreateSemaphoreExW = kernelbase.CreateSemaphoreExW
+  CreateSemaphoreW = kernelbase.CreateSemaphoreW
+  CreateSocketHandle@0
+  CreateSymbolicLinkA@12
+  CreateSymbolicLinkW = kernelbase.CreateSymbolicLinkW
+  CreateTapePartition@16
+  CreateThread = kernelbase.CreateThread
+  CreateThreadpool = kernelbase.CreateThreadpool
+  CreateThreadpoolCleanupGroup = kernelbase.CreateThreadpoolCleanupGroup
+  CreateThreadpoolIo = kernelbase.CreateThreadpoolIo
+  CreateThreadpoolTimer = kernelbase.CreateThreadpoolTimer
+  CreateThreadpoolWait = kernelbase.CreateThreadpoolWait
+  CreateThreadpoolWork = kernelbase.CreateThreadpoolWork
+  CreateTimerQueue = kernelbase.CreateTimerQueue
+  CreateTimerQueueTimer = kernelbase.CreateTimerQueueTimer
+  CreateToolhelp32Snapshot@8
+  CreateWaitableTimerA@12
+  CreateWaitableTimerExA@16
+  CreateWaitableTimerExW = kernelbase.CreateWaitableTimerExW
+  CreateWaitableTimerW = kernelbase.CreateWaitableTimerW
+  CtrlRoutine = kernelbase.CtrlRoutine
+  DeactivateActCtx = kernelbase.DeactivateActCtx
+  DebugActiveProcess = kernelbase.DebugActiveProcess
+  DebugActiveProcessStop = kernelbase.DebugActiveProcessStop
+  DebugBreakProcess@4
+  DebugSetProcessKillOnExit@4
+  DecodePointer = NTDLL.RtlDecodePointer
+  DecodeSystemPointer = NTDLL.RtlDecodeSystemPointer
+  DefineDosDeviceA@12
+  DefineDosDeviceW = kernelbase.DefineDosDeviceW
+  DelayLoadFailureHook = kernelbase.DelayLoadFailureHook
+  DeleteAtom@4
+  DeleteCriticalSection = NTDLL.RtlDeleteCriticalSection
+  DeleteFiber = kernelbase.DeleteFiber
+  DeleteFileA = kernelbase.DeleteFileA
+  DeleteFileTransactedA@8
+  DeleteFileTransactedW@8
+  DeleteFileW = kernelbase.DeleteFileW
+  DeleteProcThreadAttributeList = kernelbase.DeleteProcThreadAttributeList
+  DisassociateCurrentThreadFromCallback = NTDLL.TpDisassociateCallback
+  DiscardVirtualMemory = kernelbase.DiscardVirtualMemory
+  DeleteTimerQueue@4
+  DeleteTimerQueueEx = kernelbase.DeleteTimerQueueEx
+  DeleteTimerQueueTimer = kernelbase.DeleteTimerQueueTimer
+  DeleteVolumeMountPointA@4
+  DeleteVolumeMountPointW = kernelbase.DeleteVolumeMountPointW
+  DeviceIoControl = KERNEL32_DeviceIoControl@32
+  DisableThreadLibraryCalls = kernelbase.DisableThreadLibraryCalls
+  DisconnectNamedPipe = kernelbase.DisconnectNamedPipe
+  DnsHostnameToComputerNameA@12
+  DnsHostnameToComputerNameW@12
+  DosDateTimeToFileTime@12
+  DuplicateConsoleHandle@16
+  DuplicateHandle = kernelbase.DuplicateHandle
+  EncodePointer = NTDLL.RtlEncodePointer
+  EncodeSystemPointer = NTDLL.RtlEncodeSystemPointer
+  EndUpdateResourceA@8
+  EndUpdateResourceW@8
+  EnterCriticalSection = NTDLL.RtlEnterCriticalSection
+  EnumCalendarInfoA@16
+  EnumCalendarInfoExA@16
+  EnumCalendarInfoExEx = kernelbase.EnumCalendarInfoExEx
+  EnumCalendarInfoExW = kernelbase.EnumCalendarInfoExW
+  EnumCalendarInfoW = kernelbase.EnumCalendarInfoW
+  EnumDateFormatsA@12
+  EnumDateFormatsExA@12
+  EnumDateFormatsExEx = kernelbase.EnumDateFormatsExEx
+  EnumDateFormatsExW = kernelbase.EnumDateFormatsExW
+  EnumDateFormatsW = kernelbase.EnumDateFormatsW
+  EnumLanguageGroupLocalesA@16
+  EnumLanguageGroupLocalesW = kernelbase.EnumLanguageGroupLocalesW
+  EnumResourceLanguagesA@20
+  EnumResourceLanguagesExA = kernelbase.EnumResourceLanguagesExA
+  EnumResourceLanguagesExW = kernelbase.EnumResourceLanguagesExW
+  EnumResourceLanguagesW@20
+  EnumResourceNamesA@16
+  EnumResourceNamesExA = kernelbase.EnumResourceNamesExA
+  EnumResourceNamesExW = kernelbase.EnumResourceNamesExW
+  EnumResourceNamesW = kernelbase.EnumResourceNamesW
+  EnumResourceTypesA@12
+  EnumResourceTypesExA = kernelbase.EnumResourceTypesExA
+  EnumResourceTypesExW = kernelbase.EnumResourceTypesExW
+  EnumResourceTypesW@12
+  EnumSystemCodePagesA@8
+  EnumSystemCodePagesW = kernelbase.EnumSystemCodePagesW
+  EnumSystemFirmwareTables = kernelbase.EnumSystemFirmwareTables
+  EnumSystemGeoID = kernelbase.EnumSystemGeoID
+  EnumSystemLanguageGroupsA@12
+  EnumSystemLanguageGroupsW = kernelbase.EnumSystemLanguageGroupsW
+  EnumSystemLocalesA = kernelbase.EnumSystemLocalesA
+  EnumSystemLocalesEx = kernelbase.EnumSystemLocalesEx
+  EnumSystemLocalesW = kernelbase.EnumSystemLocalesW
+  EnumTimeFormatsA@12
+  EnumTimeFormatsEx = kernelbase.EnumTimeFormatsEx
+  EnumTimeFormatsW = kernelbase.EnumTimeFormatsW
+  EnumUILanguagesA@12
+  EnumUILanguagesW = kernelbase.EnumUILanguagesW
+  EraseTape@12
+  EscapeCommFunction = kernelbase.EscapeCommFunction
+  ExitProcess@4
+  ExitThread = NTDLL.RtlExitUserThread
+  ExpandEnvironmentStringsA = kernelbase.ExpandEnvironmentStringsA
+  ExpandEnvironmentStringsW = kernelbase.ExpandEnvironmentStringsW
+  ExpungeConsoleCommandHistoryA = kernelbase.ExpungeConsoleCommandHistoryA
+  ExpungeConsoleCommandHistoryW = kernelbase.ExpungeConsoleCommandHistoryW
+  FT_Exit0 = krnl386.exe16.FT_Exit0
+  FT_Exit12 = krnl386.exe16.FT_Exit12
+  FT_Exit16 = krnl386.exe16.FT_Exit16
+  FT_Exit20 = krnl386.exe16.FT_Exit20
+  FT_Exit24 = krnl386.exe16.FT_Exit24
+  FT_Exit28 = krnl386.exe16.FT_Exit28
+  FT_Exit32 = krnl386.exe16.FT_Exit32
+  FT_Exit36 = krnl386.exe16.FT_Exit36
+  FT_Exit40 = krnl386.exe16.FT_Exit40
+  FT_Exit44 = krnl386.exe16.FT_Exit44
+  FT_Exit48 = krnl386.exe16.FT_Exit48
+  FT_Exit4 = krnl386.exe16.FT_Exit4
+  FT_Exit52 = krnl386.exe16.FT_Exit52
+  FT_Exit56 = krnl386.exe16.FT_Exit56
+  FT_Exit8 = krnl386.exe16.FT_Exit8
+  FT_Prolog = krnl386.exe16.FT_Prolog
+  FT_Thunk = krnl386.exe16.FT_Thunk
+  FatalAppExitA = kernelbase.FatalAppExitA
+  FatalAppExitW = kernelbase.FatalAppExitW
+  FatalExit@4
+  FileTimeToDosDateTime@12
+  FileTimeToLocalFileTime = kernelbase.FileTimeToLocalFileTime
+  FileTimeToSystemTime = kernelbase.FileTimeToSystemTime
+  FillConsoleOutputAttribute = kernelbase.FillConsoleOutputAttribute
+  FillConsoleOutputCharacterA = kernelbase.FillConsoleOutputCharacterA
+  FillConsoleOutputCharacterW = kernelbase.FillConsoleOutputCharacterW
+  FindActCtxSectionGuid = kernelbase.FindActCtxSectionGuid
+  FindActCtxSectionStringA@20
+  FindActCtxSectionStringW = kernelbase.FindActCtxSectionStringW
+  FindAtomA@4
+  FindAtomW@4
+  FindClose = kernelbase.FindClose
+  FindCloseChangeNotification = kernelbase.FindCloseChangeNotification
+  FindFirstChangeNotificationA = kernelbase.FindFirstChangeNotificationA
+  FindFirstChangeNotificationW = kernelbase.FindFirstChangeNotificationW
+  FindFirstFileA = kernelbase.FindFirstFileA
+  FindFirstFileExA = kernelbase.FindFirstFileExA
+  FindFirstFileExW = kernelbase.FindFirstFileExW
+  FindFirstFileNameW = kernelbase.FindFirstFileNameW
+  FindFirstFileTransactedA@28
+  FindFirstFileTransactedW@28
+  FindFirstFileW = kernelbase.FindFirstFileW
+  FindFirstStreamW = kernelbase.FindFirstStreamW
+  FindFirstVolumeA@8
+  FindFirstVolumeMountPointA@12
+  FindFirstVolumeMountPointW@12
+  FindFirstVolumeW = kernelbase.FindFirstVolumeW
+  FindNextChangeNotification = kernelbase.FindNextChangeNotification
+  FindNextFileA = kernelbase.FindNextFileA
+  FindNextFileNameW = kernelbase.FindNextFileNameW
+  FindNextFileW = kernelbase.FindNextFileW
+  FindNextStreamW = kernelbase.FindNextStreamW
+  FindNextVolumeA@12
+  FindNextVolumeW = kernelbase.FindNextVolumeW
+  FindNLSString = kernelbase.FindNLSString
+  FindNLSStringEx = kernelbase.FindNLSStringEx
+  FindResourceA@12
+  FindResourceExA@16
+  FindResourceExW = kernelbase.FindResourceExW
+  FindResourceW = kernelbase.FindResourceW
+  FindStringOrdinal = kernelbase.FindStringOrdinal
+  FindVolumeClose = kernelbase.FindVolumeClose
+  FindVolumeMountPointClose@4
+  FlsAlloc = kernelbase.FlsAlloc
+  FlsFree = kernelbase.FlsFree
+  FlsGetValue = kernelbase.FlsGetValue
+  FlsSetValue = kernelbase.FlsSetValue
+  FlushConsoleInputBuffer = kernelbase.FlushConsoleInputBuffer
+  FlushFileBuffers = kernelbase.FlushFileBuffers
+  FlushInstructionCache = kernelbase.FlushInstructionCache
+  FlushProcessWriteBuffers = NTDLL.NtFlushProcessWriteBuffers
+  FlushViewOfFile = kernelbase.FlushViewOfFile
+  FoldStringA@20
+  FoldStringW = kernelbase.FoldStringW
+  FormatMessageA = kernelbase.FormatMessageA
+  FormatMessageW = kernelbase.FormatMessageW
+  FreeConsole = kernelbase.FreeConsole
+  FreeEnvironmentStringsA = kernelbase.FreeEnvironmentStringsA
+  FreeEnvironmentStringsW = kernelbase.FreeEnvironmentStringsW
+  FreeLibrary = kernelbase.FreeLibrary
+  FreeLibraryAndExitThread@8
+  FreeLibraryWhenCallbackReturns = NTDLL.TpCallbackUnloadDllOnCompletion
+  FreeResource = kernelbase.FreeResource
+  FreeSLCallback = krnl386.exe16.FreeSLCallback
+  FreeUserPhysicalPages = kernelbase.FreeUserPhysicalPages
+  GenerateConsoleCtrlEvent = kernelbase.GenerateConsoleCtrlEvent
+  Get16DLLAddress = krnl386.exe16.Get16DLLAddress
+  GetACP = kernelbase.GetACP
+  GetActiveProcessorCount@4
+  GetActiveProcessorGroupCount@0
+  GetApplicationRestartSettings = kernelbase.GetApplicationRestartSettings
+  GetAtomNameA@12
+  GetAtomNameW@12
+  GetBinaryType = GetBinaryTypeA@8
+  GetBinaryTypeA@8
+  GetBinaryTypeW@8
+  GetCPInfo = kernelbase.GetCPInfo
+  GetCPInfoExA@12
+  GetCPInfoExW = kernelbase.GetCPInfoExW
+  GetCalendarInfoA@24
+  GetCalendarInfoW = kernelbase.GetCalendarInfoW
+  GetCalendarInfoEx = kernelbase.GetCalendarInfoEx
+  GetCommConfig = kernelbase.GetCommConfig
+  GetCommMask = kernelbase.GetCommMask
+  GetCommModemStatus = kernelbase.GetCommModemStatus
+  GetCommProperties = kernelbase.GetCommProperties
+  GetCommState = kernelbase.GetCommState
+  GetCommTimeouts = kernelbase.GetCommTimeouts
+  GetCommandLineA = kernelbase.GetCommandLineA
+  GetCommandLineW = kernelbase.GetCommandLineW
+  GetCompressedFileSizeA = kernelbase.GetCompressedFileSizeA
+  GetCompressedFileSizeW = kernelbase.GetCompressedFileSizeW
+  GetComputerNameA@8
+  GetComputerNameExW = kernelbase.GetComputerNameExW
+  GetComputerNameW@8
+  GetConsoleAliasA = kernelbase.GetConsoleAliasA
+  GetConsoleAliasExesLengthA = kernelbase.GetConsoleAliasExesLengthA
+  GetConsoleAliasExesLengthW = kernelbase.GetConsoleAliasExesLengthW
+  GetConsoleAliasW = kernelbase.GetConsoleAliasW
+  GetConsoleAliasesLengthA = kernelbase.GetConsoleAliasesLengthA
+  GetConsoleAliasesLengthW = kernelbase.GetConsoleAliasesLengthW
+  GetConsoleCP = kernelbase.GetConsoleCP
+  GetConsoleCommandHistoryA = kernelbase.GetConsoleCommandHistoryA
+  GetConsoleCommandHistoryLengthA = kernelbase.GetConsoleCommandHistoryLengthA
+  GetConsoleCommandHistoryLengthW = kernelbase.GetConsoleCommandHistoryLengthW
+  GetConsoleCommandHistoryW = kernelbase.GetConsoleCommandHistoryW
+  GetConsoleCursorInfo = kernelbase.GetConsoleCursorInfo
+  GetConsoleDisplayMode = kernelbase.GetConsoleDisplayMode
+  GetConsoleFontInfo@16
+  GetConsoleFontSize = kernelbase.GetConsoleFontSize
+  GetConsoleInputExeNameA = kernelbase.GetConsoleInputExeNameA
+  GetConsoleInputExeNameW = kernelbase.GetConsoleInputExeNameW
+  GetConsoleInputWaitHandle@0
+  GetConsoleKeyboardLayoutNameA@4
+  GetConsoleKeyboardLayoutNameW@4
+  GetConsoleMode = kernelbase.GetConsoleMode
+  GetConsoleOriginalTitleA = kernelbase.GetConsoleOriginalTitleA
+  GetConsoleOriginalTitleW = kernelbase.GetConsoleOriginalTitleW
+  GetConsoleOutputCP = kernelbase.GetConsoleOutputCP
+  GetConsoleProcessList = kernelbase.GetConsoleProcessList
+  GetConsoleScreenBufferInfo = kernelbase.GetConsoleScreenBufferInfo
+  GetConsoleScreenBufferInfoEx = kernelbase.GetConsoleScreenBufferInfoEx
+  GetConsoleTitleA = kernelbase.GetConsoleTitleA
+  GetConsoleTitleW = kernelbase.GetConsoleTitleW
+  GetConsoleWindow = kernelbase.GetConsoleWindow
+  GetCurrencyFormatA@24
+  GetCurrencyFormatEx = kernelbase.GetCurrencyFormatEx
+  GetCurrencyFormatW = kernelbase.GetCurrencyFormatW
+  GetCurrentActCtx = kernelbase.GetCurrentActCtx
+  GetCurrentConsoleFont = kernelbase.GetCurrentConsoleFont
+  GetCurrentConsoleFontEx = kernelbase.GetCurrentConsoleFontEx
+  GetCurrentDirectoryA = kernelbase.GetCurrentDirectoryA
+  GetCurrentDirectoryW = kernelbase.GetCurrentDirectoryW
+  GetCurrentApplicationUserModelId = kernelbase.GetCurrentApplicationUserModelId
+  GetCurrentPackageFamilyName = kernelbase.GetCurrentPackageFamilyName
+  GetCurrentPackageFullName = kernelbase.GetCurrentPackageFullName
+  GetCurrentPackageId = kernelbase.GetCurrentPackageId
+  GetCurrentPackageInfo = kernelbase.GetCurrentPackageInfo
+  GetCurrentPackagePath = kernelbase.GetCurrentPackagePath
+  GetCurrentProcess = KERNEL32_GetCurrentProcess@0
+  GetCurrentProcessId = KERNEL32_GetCurrentProcessId@0
+  GetCurrentProcessorNumber = NTDLL.NtGetCurrentProcessorNumber
+  GetCurrentProcessorNumberEx = NTDLL.RtlGetCurrentProcessorNumberEx
+  GetCurrentThread = KERNEL32_GetCurrentThread@0
+  GetCurrentThreadId = KERNEL32_GetCurrentThreadId@0
+  GetCurrentThreadStackLimits = kernelbase.GetCurrentThreadStackLimits
+  GetDateFormatA = kernelbase.GetDateFormatA
+  GetDateFormatEx = kernelbase.GetDateFormatEx
+  GetDateFormatW = kernelbase.GetDateFormatW
+  GetDaylightFlag@0
+  GetDefaultCommConfigA@12
+  GetDefaultCommConfigW@12
+  GetDevicePowerState@8
+  GetDiskFreeSpaceA = kernelbase.GetDiskFreeSpaceA
+  GetDiskFreeSpaceExA = kernelbase.GetDiskFreeSpaceExA
+  GetDiskFreeSpaceExW = kernelbase.GetDiskFreeSpaceExW
+  GetDiskFreeSpaceW = kernelbase.GetDiskFreeSpaceW
+  GetDiskSpaceInformationA = kernelbase.GetDiskSpaceInformationA
+  GetDiskSpaceInformationW = kernelbase.GetDiskSpaceInformationW
+  GetDllDirectoryA@8
+  GetDllDirectoryW@8
+  GetDriveTypeA = kernelbase.GetDriveTypeA
+  GetDriveTypeW = kernelbase.GetDriveTypeW
+  GetDynamicTimeZoneInformation = kernelbase.GetDynamicTimeZoneInformation
+  GetDynamicTimeZoneInformationEffectiveYears = kernelbase.GetDynamicTimeZoneInformationEffectiveYears
+  GetEnabledXStateFeatures = kernelbase.GetEnabledXStateFeatures
+  GetEnvironmentStrings = kernelbase.GetEnvironmentStrings
+  GetEnvironmentStringsA = kernelbase.GetEnvironmentStringsA
+  GetEnvironmentStringsW = kernelbase.GetEnvironmentStringsW
+  GetEnvironmentVariableA = kernelbase.GetEnvironmentVariableA
+  GetEnvironmentVariableW = kernelbase.GetEnvironmentVariableW
+  GetErrorMode = kernelbase.GetErrorMode
+  GetExitCodeProcess@8
+  GetExitCodeThread = kernelbase.GetExitCodeThread
+  GetExpandedNameA@8
+  GetExpandedNameW@8
+  GetFileAttributesA = kernelbase.GetFileAttributesA
+  GetFileAttributesExA = kernelbase.GetFileAttributesExA
+  GetFileAttributesExW = kernelbase.GetFileAttributesExW
+  GetFileAttributesTransactedA@16
+  GetFileAttributesTransactedW@16
+  GetFileAttributesW = kernelbase.GetFileAttributesW
+  GetFileInformationByHandle = kernelbase.GetFileInformationByHandle
+  GetFileInformationByHandleEx = kernelbase.GetFileInformationByHandleEx
+  GetFileMUIInfo = kernelbase.GetFileMUIInfo
+  GetFileMUIPath = kernelbase.GetFileMUIPath
+  GetFileSize = kernelbase.GetFileSize
+  GetFileSizeEx = kernelbase.GetFileSizeEx
+  GetFileTime = kernelbase.GetFileTime
+  GetFileType = kernelbase.GetFileType
+  GetFinalPathNameByHandleA = kernelbase.GetFinalPathNameByHandleA
+  GetFinalPathNameByHandleW = kernelbase.GetFinalPathNameByHandleW
+  GetFirmwareEnvironmentVariableA@16
+  GetFirmwareEnvironmentVariableW@16
+  GetFirmwareType@4
+  GetFullPathNameA = kernelbase.GetFullPathNameA
+  GetFullPathNameW = kernelbase.GetFullPathNameW
+  GetGeoInfoA@20
+  GetGeoInfoW = kernelbase.GetGeoInfoW
+  GetGeoInfoEx = kernelbase.GetGeoInfoEx
+  GetHandleContext@4
+  GetHandleInformation = kernelbase.GetHandleInformation
+  GetLargePageMinimum = kernelbase.GetLargePageMinimum
+  GetLargestConsoleWindowSize = kernelbase.GetLargestConsoleWindowSize
+  GetLastError = kernelbase.GetLastError
+  GetLocalTime = kernelbase.GetLocalTime
+  GetLocaleInfoA = kernelbase.GetLocaleInfoA
+  GetLocaleInfoW = kernelbase.GetLocaleInfoW
+  GetLocaleInfoEx = kernelbase.GetLocaleInfoEx
+  GetLogicalDriveStringsA@8
+  GetLogicalDriveStringsW = kernelbase.GetLogicalDriveStringsW
+  GetLogicalDrives = kernelbase.GetLogicalDrives
+  GetLogicalProcessorInformation = kernelbase.GetLogicalProcessorInformation
+  GetLogicalProcessorInformationEx = kernelbase.GetLogicalProcessorInformationEx
+  GetLongPathNameA = kernelbase.GetLongPathNameA
+  GetLongPathNameW = kernelbase.GetLongPathNameW
+  GetMachineTypeAttributes = kernelbase.GetMachineTypeAttributes
+  GetMailslotInfo@20
+  GetMaximumProcessorCount@4
+  GetMaximumProcessorGroupCount@0
+  GetModuleFileNameA = kernelbase.GetModuleFileNameA
+  GetModuleFileNameW = kernelbase.GetModuleFileNameW
+  GetModuleHandleA = kernelbase.GetModuleHandleA
+  GetModuleHandleExA = kernelbase.GetModuleHandleExA
+  GetModuleHandleExW = kernelbase.GetModuleHandleExW
+  GetModuleHandleW = kernelbase.GetModuleHandleW
+  GetNLSVersion = kernelbase.GetNLSVersion
+  GetNLSVersionEx = kernelbase.GetNLSVersionEx
+  GetNamedPipeClientComputerNameA@12
+  GetNamedPipeClientProcessId@8
+  GetNamedPipeClientSessionId@8
+  GetNamedPipeHandleStateA@28
+  GetNamedPipeHandleStateW = kernelbase.GetNamedPipeHandleStateW
+  GetNamedPipeInfo = kernelbase.GetNamedPipeInfo
+  GetNamedPipeServerProcessId@8
+  GetNamedPipeServerSessionId@8
+  GetNativeSystemInfo = kernelbase.GetNativeSystemInfo
+  GetNumaAvailableMemoryNode@8
+  GetNumaAvailableMemoryNodeEx@8
+  GetNumaHighestNodeNumber = kernelbase.GetNumaHighestNodeNumber
+  GetNumaNodeProcessorMask@8
+  GetNumaNodeProcessorMaskEx = kernelbase.GetNumaNodeProcessorMaskEx
+  GetNumaProcessorNode@8
+  GetNumaProcessorNodeEx@8
+  GetNumaProximityNode@8
+  GetNumaProximityNodeEx = kernelbase.GetNumaProximityNodeEx
+  GetNumberFormatA@24
+  GetNumberFormatEx = kernelbase.GetNumberFormatEx
+  GetNumberFormatW = kernelbase.GetNumberFormatW
+  GetNumberOfConsoleFonts@0
+  GetNumberOfConsoleInputEvents = kernelbase.GetNumberOfConsoleInputEvents
+  GetNumberOfConsoleMouseButtons = kernelbase.GetNumberOfConsoleMouseButtons
+  GetOEMCP = kernelbase.GetOEMCP
+  GetOverlappedResult = kernelbase.GetOverlappedResult
+  GetOverlappedResultEx = kernelbase.GetOverlappedResultEx
+  GetUserDefaultGeoName = kernelbase.GetUserDefaultGeoName
+  GetUserPreferredUILanguages = kernelbase.GetUserPreferredUILanguages
+  GetPackageFamilyName = kernelbase.GetPackageFamilyName
+  GetPackageFullName = kernelbase.GetPackageFullName
+  GetPackagesByPackageFamily = kernelbase.GetPackagesByPackageFamily
+  GetPackagePathByFullName = kernelbase.GetPackagePathByFullName
+  GetPhysicallyInstalledSystemMemory = kernelbase.GetPhysicallyInstalledSystemMemory
+  GetPriorityClass = kernelbase.GetPriorityClass
+  GetPrivateProfileIntA@16
+  GetPrivateProfileIntW@16
+  GetPrivateProfileSectionA@16
+  GetPrivateProfileSectionNamesA@12
+  GetPrivateProfileSectionNamesW@12
+  GetPrivateProfileSectionW@16
+  GetPrivateProfileStringA@24
+  GetPrivateProfileStringW@24
+  GetPrivateProfileStructA@20
+  GetPrivateProfileStructW@20
+  GetProcAddress@8
+  GetProcessAffinityMask@12
+  GetProcessDEPPolicy@12
+  GetProcessFlags@4
+  GetProcessGroupAffinity = kernelbase.GetProcessGroupAffinity
+  GetProcessHandleCount = kernelbase.GetProcessHandleCount
+  GetProcessHeap = kernelbase.GetProcessHeap
+  GetProcessHeaps = kernelbase.RtlGetProcessHeaps
+  GetProcessId = kernelbase.GetProcessId
+  GetProcessIdOfThread = kernelbase.GetProcessIdOfThread
+  GetProcessIoCounters@8
+  GetProcessMitigationPolicy = kernelbase.GetProcessMitigationPolicy
+  GetProcessPreferredUILanguages = kernelbase.GetProcessPreferredUILanguages
+  GetProcessPriorityBoost = kernelbase.GetProcessPriorityBoost
+  GetProcessShutdownParameters = kernelbase.GetProcessShutdownParameters
+  GetProcessTimes = kernelbase.GetProcessTimes
+  GetProcessVersion = kernelbase.GetProcessVersion
+  GetProcessWorkingSetSize@12
+  GetProcessWorkingSetSizeEx = kernelbase.GetProcessWorkingSetSizeEx
+  GetProductInfo = kernelbase.GetProductInfo
+  GetProfileIntA@12
+  GetProfileIntW@12
+  GetProfileSectionA@12
+  GetProfileSectionW@12
+  GetProfileStringA@20
+  GetProfileStringW@20
+  GetQueuedCompletionStatus = kernelbase.GetQueuedCompletionStatus
+  GetQueuedCompletionStatusEx = kernelbase.GetQueuedCompletionStatusEx
+  GetShortPathNameA@12
+  GetShortPathNameW = kernelbase.GetShortPathNameW
+  GetStartupInfoA@4
+  GetStartupInfoW = kernelbase.GetStartupInfoW
+  GetStdHandle = kernelbase.GetStdHandle
+  GetStringTypeA = kernelbase.GetStringTypeA
+  GetStringTypeExA@20
+  GetStringTypeExW = kernelbase.GetStringTypeExW
+  GetStringTypeW = kernelbase.GetStringTypeW
+  GetSystemCpuSetInformation = kernelbase.GetSystemCpuSetInformation
+  GetSystemFileCacheSize = kernelbase.GetSystemFileCacheSize
+  GetSystemDefaultLCID = kernelbase.GetSystemDefaultLCID
+  GetSystemDefaultLangID = kernelbase.GetSystemDefaultLangID
+  GetSystemDefaultLocaleName = kernelbase.GetSystemDefaultLocaleName
+  GetSystemDefaultUILanguage = kernelbase.GetSystemDefaultUILanguage
+  GetSystemDEPPolicy@0
+  GetSystemDirectoryA@8
+  GetSystemDirectoryW@8
+  GetSystemFirmwareTable = kernelbase.GetSystemFirmwareTable
+  GetSystemInfo = kernelbase.GetSystemInfo
+  GetSystemPowerStatus@4
+  GetSystemPreferredUILanguages = kernelbase.GetSystemPreferredUILanguages
+  GetSystemRegistryQuota@8
+  GetSystemTime = kernelbase.GetSystemTime
+  GetSystemTimeAdjustment = kernelbase.GetSystemTimeAdjustment
+  GetSystemTimeAsFileTime = kernelbase.GetSystemTimeAsFileTime
+  GetSystemTimePreciseAsFileTime = kernelbase.GetSystemTimePreciseAsFileTime
+  GetSystemTimes = kernelbase.GetSystemTimes
+  GetSystemWindowsDirectoryA = kernelbase.GetSystemWindowsDirectoryA
+  GetSystemWindowsDirectoryW = kernelbase.GetSystemWindowsDirectoryW
+  GetSystemWow64DirectoryA = kernelbase.GetSystemWow64DirectoryA
+  GetSystemWow64DirectoryW = kernelbase.GetSystemWow64DirectoryW
+  GetTapeParameters@16
+  GetTapePosition@20
+  GetTapeStatus@4
+  GetTempFileNameA = kernelbase.GetTempFileNameA
+  GetTempFileNameW = kernelbase.GetTempFileNameW
+  GetTempPath2A = kernelbase.GetTempPath2A
+  GetTempPath2W = kernelbase.GetTempPath2W
+  GetTempPathA = kernelbase.GetTempPathA
+  GetTempPathW = kernelbase.GetTempPathW
+  GetThreadContext = kernelbase.GetThreadContext
+  GetThreadDescription = kernelbase.GetThreadDescription
+  GetThreadErrorMode = kernelbase.GetThreadErrorMode
+  GetThreadGroupAffinity = kernelbase.GetThreadGroupAffinity
+  GetThreadIOPendingFlag = kernelbase.GetThreadIOPendingFlag
+  GetThreadId = kernelbase.GetThreadId
+  GetThreadIdealProcessorEx = kernelbase.GetThreadIdealProcessorEx
+  GetThreadLocale = kernelbase.GetThreadLocale
+  GetThreadPreferredUILanguages = kernelbase.GetThreadPreferredUILanguages
+  GetThreadPriority = kernelbase.GetThreadPriority
+  GetThreadPriorityBoost = kernelbase.GetThreadPriorityBoost
+  GetThreadSelectorEntry@12
+  GetThreadTimes = kernelbase.GetThreadTimes
+  GetThreadUILanguage = kernelbase.GetThreadUILanguage
+  GetTickCount@0
+  GetTickCount64@0
+  GetTimeFormatA = kernelbase.GetTimeFormatA
+  GetTimeFormatEx = kernelbase.GetTimeFormatEx
+  GetTimeFormatW = kernelbase.GetTimeFormatW
+  GetTimeZoneInformation = kernelbase.GetTimeZoneInformation
+  GetTimeZoneInformationForYear = kernelbase.GetTimeZoneInformationForYear
+  GetUserDefaultLCID = kernelbase.GetUserDefaultLCID
+  GetUserDefaultLangID = kernelbase.GetUserDefaultLangID
+  GetUserDefaultLocaleName = kernelbase.GetUserDefaultLocaleName
+  GetUserDefaultUILanguage = kernelbase.GetUserDefaultUILanguage
+  GetUserGeoID = kernelbase.GetUserGeoID
+  GetVersion = kernelbase.GetVersion
+  GetVersionExA = kernelbase.GetVersionExA
+  GetVersionExW = kernelbase.GetVersionExW
+  GetVolumeInformationA = kernelbase.GetVolumeInformationA
+  GetVolumeInformationByHandleW = kernelbase.GetVolumeInformationByHandleW
+  GetVolumeInformationW = kernelbase.GetVolumeInformationW
+  GetVolumeNameForVolumeMountPointA@12
+  GetVolumeNameForVolumeMountPointW = kernelbase.GetVolumeNameForVolumeMountPointW
+  GetVolumePathNameA@12
+  GetVolumePathNameW = kernelbase.GetVolumePathNameW
+  GetVolumePathNamesForVolumeNameA@16
+  GetVolumePathNamesForVolumeNameW = kernelbase.GetVolumePathNamesForVolumeNameW
+  GetWindowsDirectoryA = kernelbase.GetWindowsDirectoryA
+  GetWindowsDirectoryW = kernelbase.GetWindowsDirectoryW
+  GetWriteWatch = kernelbase.GetWriteWatch
+  GetXStateFeaturesMask = kernelbase.GetXStateFeaturesMask
+  SetXStateFeaturesMask = kernelbase.SetXStateFeaturesMask
+  GlobalAddAtomA@4
+  GlobalAddAtomW@4
+  GlobalAlloc = kernelbase.GlobalAlloc
+  GlobalCompact@4
+  GlobalDeleteAtom@4
+  GlobalFindAtomA@4
+  GlobalFindAtomW@4
+  GlobalFix@4
+  GlobalFlags@4
+  GlobalFree = kernelbase.GlobalFree
+  GlobalGetAtomNameA@12
+  GlobalGetAtomNameW@12
+  GlobalHandle@4
+  GlobalLock@4
+  GlobalMemoryStatus@4
+  GlobalMemoryStatusEx = kernelbase.GlobalMemoryStatusEx
+  GlobalReAlloc@12
+  GlobalSize@4
+  GlobalUnWire@4
+  GlobalUnfix@4
+  GlobalUnlock@4
+  GlobalWire@4
+  Heap32ListFirst@8
+  HeapAlloc = NTDLL.RtlAllocateHeap
+  HeapCompact = kernelbase.HeapCompact
+  HeapCreate@12
+  HeapDestroy@4
+  HeapFree = kernelbase.HeapFree
+  HeapLock = kernelbase.HeapLock
+  HeapQueryInformation = kernelbase.HeapQueryInformation
+  HeapReAlloc = NTDLL.RtlReAllocateHeap
+  HeapSetInformation = kernelbase.HeapSetInformation
+  HeapSize = NTDLL.RtlSizeHeap
+  HeapSummary = kernelbase.HeapSummary
+  HeapUnlock = kernelbase.HeapUnlock
+  HeapValidate = kernelbase.HeapValidate
+  HeapWalk = kernelbase.HeapWalk
+  IdnToAscii = kernelbase.IdnToAscii
+  IdnToNameprepUnicode = kernelbase.IdnToNameprepUnicode
+  IdnToUnicode = kernelbase.IdnToUnicode
+  InitAtomTable@4
+  InitOnceBeginInitialize = kernelbase.InitOnceBeginInitialize
+  InitOnceComplete = kernelbase.InitOnceComplete
+  InitOnceExecuteOnce = kernelbase.InitOnceExecuteOnce
+  InitOnceInitialize = NTDLL.RtlRunOnceInitialize
+  InitializeConditionVariable = NTDLL.RtlInitializeConditionVariable
+  InitializeContext = kernelbase.InitializeContext
+  InitializeContext2 = kernelbase.InitializeContext2
+  InitializeCriticalSection = NTDLL.RtlInitializeCriticalSection
+  InitializeCriticalSectionAndSpinCount = kernelbase.InitializeCriticalSectionAndSpinCount
+  InitializeCriticalSectionEx = kernelbase.InitializeCriticalSectionEx
+  InitializeProcThreadAttributeList = kernelbase.InitializeProcThreadAttributeList
+  InitializeSListHead = NTDLL.RtlInitializeSListHead
+  InitializeSRWLock@4 = NTDLL.RtlInitializeSRWLock
+  InterlockedCompareExchange@12
+  InterlockedCompareExchange64 = NTDLL.RtlInterlockedCompareExchange64
+  InterlockedDecrement@4
+  InterlockedExchange@8
+  InterlockedExchangeAdd@8
+  InterlockedFlushSList = NTDLL.RtlInterlockedFlushSList
+  InterlockedIncrement@4
+  InterlockedPopEntrySList = NTDLL.RtlInterlockedPopEntrySList
+  InterlockedPushEntrySList = NTDLL.RtlInterlockedPushEntrySList
+  InterlockedPushListSList = NTDLL.RtlInterlockedPushListSList
+  InterlockedPushListSListEx = NTDLL.RtlInterlockedPushListSListEx
+  InvalidateNLSCache@0
+  IsBadCodePtr@4
+  IsBadHugeReadPtr@8
+  IsBadHugeWritePtr@8
+  IsBadReadPtr@8
+  IsBadStringPtrA@8
+  IsBadStringPtrW@8
+  IsBadWritePtr@8
+  IsDBCSLeadByte = kernelbase.IsDBCSLeadByte
+  IsDBCSLeadByteEx = kernelbase.IsDBCSLeadByteEx
+  IsDebuggerPresent = kernelbase.IsDebuggerPresent
+  IsNLSDefinedString = kernelbase.IsNLSDefinedString
+  IsNormalizedString = kernelbase.IsNormalizedString
+  IsProcessInJob = kernelbase.IsProcessInJob
+  IsProcessorFeaturePresent = kernelbase.IsProcessorFeaturePresent
+  IsSystemResumeAutomatic@0
+  IsThreadAFiber = kernelbase.IsThreadAFiber
+  IsThreadpoolTimerSet = NTDLL.TpIsTimerSet
+  IsValidCodePage = kernelbase.IsValidCodePage
+  IsValidLanguageGroup = kernelbase.IsValidLanguageGroup
+  IsValidLocale = kernelbase.IsValidLocale
+  IsValidLocaleName = kernelbase.IsValidLocaleName
+  IsValidNLSVersion = kernelbase.IsValidNLSVersion
+  IsWow64Process = kernelbase.IsWow64Process
+  IsWow64Process2 = kernelbase.IsWow64Process2
+  K32EmptyWorkingSet = kernelbase.K32EmptyWorkingSet
+  K32EnumDeviceDrivers = kernelbase.K32EnumDeviceDrivers
+  K32EnumPageFilesA = kernelbase.K32EnumPageFilesA
+  K32EnumPageFilesW = kernelbase.K32EnumPageFilesW
+  K32EnumProcessModules = kernelbase.K32EnumProcessModules
+  K32EnumProcessModulesEx = kernelbase.K32EnumProcessModulesEx
+  K32EnumProcesses = kernelbase.K32EnumProcesses
+  K32GetDeviceDriverBaseNameA = kernelbase.K32GetDeviceDriverBaseNameA
+  K32GetDeviceDriverBaseNameW = kernelbase.K32GetDeviceDriverBaseNameW
+  K32GetDeviceDriverFileNameA = kernelbase.K32GetDeviceDriverFileNameA
+  K32GetDeviceDriverFileNameW = kernelbase.K32GetDeviceDriverFileNameW
+  K32GetMappedFileNameA = kernelbase.K32GetMappedFileNameA
+  K32GetMappedFileNameW = kernelbase.K32GetMappedFileNameW
+  K32GetModuleBaseNameA = kernelbase.K32GetModuleBaseNameA
+  K32GetModuleBaseNameW = kernelbase.K32GetModuleBaseNameW
+  K32GetModuleFileNameExA = kernelbase.K32GetModuleFileNameExA
+  K32GetModuleFileNameExW = kernelbase.K32GetModuleFileNameExW
+  K32GetModuleInformation = kernelbase.K32GetModuleInformation
+  K32GetPerformanceInfo = kernelbase.K32GetPerformanceInfo
+  K32GetProcessImageFileNameA = kernelbase.K32GetProcessImageFileNameA
+  K32GetProcessImageFileNameW = kernelbase.K32GetProcessImageFileNameW
+  K32GetProcessMemoryInfo = kernelbase.K32GetProcessMemoryInfo
+  K32GetWsChanges = kernelbase.K32GetWsChanges
+  K32GetWsChangesEx = kernelbase.K32GetWsChangesEx
+  K32InitializeProcessForWsWatch = kernelbase.K32InitializeProcessForWsWatch
+  K32QueryWorkingSet = kernelbase.K32QueryWorkingSet
+  K32QueryWorkingSetEx = kernelbase.K32QueryWorkingSetEx
+  K32Thk1632Epilog = krnl386.exe16.K32Thk1632Epilog
+  K32Thk1632Prolog = krnl386.exe16.K32Thk1632Prolog
+  LCIDToLocaleName = kernelbase.LCIDToLocaleName
+  LCMapStringA = kernelbase.LCMapStringA
+  LCMapStringEx = kernelbase.LCMapStringEx
+  LCMapStringW = kernelbase.LCMapStringW
+  LZClose@4
+  LZCopy@8
+  LZDone@0
+  LZInit@4
+  LZOpenFileA@12
+  LZOpenFileW@12
+  LZRead@12
+  LZSeek@12
+  LZStart@0
+  LeaveCriticalSection = NTDLL.RtlLeaveCriticalSection
+  LeaveCriticalSectionWhenCallbackReturns = NTDLL.TpCallbackLeaveCriticalSectionOnCompletion
+  LoadAppInitDlls = kernelbase.LoadAppInitDlls
+  LoadLibraryA = kernelbase.LoadLibraryA
+  LoadLibraryExA = kernelbase.LoadLibraryExA
+  LoadLibraryExW = kernelbase.LoadLibraryExW
+  LoadLibraryW = kernelbase.LoadLibraryW
+  LoadModule@8
+  LoadPackagedLibrary = kernelbase.LoadPackagedLibrary
+  LoadResource = kernelbase.LoadResource
+  LocalAlloc = kernelbase.LocalAlloc
+  LocalCompact@4
+  LocalFileTimeToFileTime = kernelbase.LocalFileTimeToFileTime
+  LocalFlags@4
+  LocalFree = kernelbase.LocalFree
+  LocalHandle@4
+  LocalLock = kernelbase.LocalLock
+  LocalReAlloc = kernelbase.LocalReAlloc
+  LocalShrink@8
+  LocalSize@4
+  LocalUnlock = kernelbase.LocalUnlock
+  LocaleNameToLCID = kernelbase.LocaleNameToLCID
+  LocateXStateFeature = kernelbase.LocateXStateFeature
+  LockFile = kernelbase.LockFile
+  LockFileEx = kernelbase.LockFileEx
+  LockResource = kernelbase.LockResource
+  MakeCriticalSectionGlobal@4
+  MapHInstLS = krnl386.exe16.MapHInstLS
+  MapHInstLS_PN = krnl386.exe16.MapHInstLS_PN
+  MapHInstSL = krnl386.exe16.MapHInstSL
+  MapHInstSL_PN = krnl386.exe16.MapHInstSL_PN
+  MapHModuleLS = krnl386.exe16.MapHModuleLS
+  MapHModuleSL = krnl386.exe16.MapHModuleSL
+  MapLS = krnl386.exe16.MapLS
+  MapSL = krnl386.exe16.MapSL
+  MapSLFix = krnl386.exe16.MapSLFix
+  MapUserPhysicalPages = kernelbase.MapUserPhysicalPages
+  MapViewOfFile = kernelbase.MapViewOfFile
+  MapViewOfFileEx = kernelbase.MapViewOfFileEx
+  MapViewOfFileExNuma = kernelbase.MapViewOfFileExNuma
+  MapViewOfFileFromApp = kernelbase.MapViewOfFileFromApp
+  Module32First@8
+  Module32FirstW@8
+  Module32Next@8
+  Module32NextW@8
+  MoveFileA@8
+  MoveFileExA@12
+  MoveFileExW = kernelbase.MoveFileExW
+  MoveFileTransactedA@24
+  MoveFileTransactedW@24
+  MoveFileW@8
+  MoveFileWithProgressA@20
+  MoveFileWithProgressW = kernelbase.MoveFileWithProgressW
+  MulDiv@12
+  MultiByteToWideChar = kernelbase.MultiByteToWideChar
+  NeedCurrentDirectoryForExePathA = kernelbase.NeedCurrentDirectoryForExePathA
+  NeedCurrentDirectoryForExePathW = kernelbase.NeedCurrentDirectoryForExePathW
+  NormalizeString = kernelbase.NormalizeString
+  OpenConsoleW@16
+  OpenEventA = kernelbase.OpenEventA
+  OpenEventW = kernelbase.OpenEventW
+  OpenFile@12
+  OpenFileById = kernelbase.OpenFileById
+  OpenFileMappingA@12
+  OpenFileMappingW = kernelbase.OpenFileMappingW
+  OpenJobObjectA@12
+  OpenJobObjectW@12
+  OpenMutexA@12
+  OpenMutexW = kernelbase.OpenMutexW
+  OpenProcess = kernelbase.OpenProcess
+  OpenProcessToken = kernelbase.OpenProcessToken
+  OpenProfileUserMapping@0
+  OpenSemaphoreA@12
+  OpenSemaphoreW = kernelbase.OpenSemaphoreW
+  OpenThread = kernelbase.OpenThread
+  OpenThreadToken = kernelbase.OpenThreadToken
+  OpenVxDHandle@4
+  OpenWaitableTimerA@12
+  OpenWaitableTimerW = kernelbase.OpenWaitableTimerW
+  OutputDebugStringA@4
+  OutputDebugStringW = kernelbase.OutputDebugStringW
+  PeekConsoleInputA = kernelbase.PeekConsoleInputA
+  PeekConsoleInputW = kernelbase.PeekConsoleInputW
+  PeekNamedPipe = kernelbase.PeekNamedPipe
+  PostQueuedCompletionStatus = kernelbase.PostQueuedCompletionStatus
+  PackageIdFromFullName = kernelbase.PackageIdFromFullName
+  PackageFullNameFromId = kernelbase.PackageFullNameFromId
+  PowerClearRequest@8
+  PowerCreateRequest@4
+  PowerSetRequest@8
+  PrefetchVirtualMemory = kernelbase.PrefetchVirtualMemory
+  PrepareTape@12
+  PrivateFreeLibrary = krnl386.exe16.PrivateFreeLibrary
+  PrivateLoadLibrary = krnl386.exe16.PrivateLoadLibrary
+  Process32First@8
+  Process32FirstW@8
+  Process32Next@8
+  Process32NextW@8
+  ProcessIdToSessionId = kernelbase.ProcessIdToSessionId
+  PssCaptureSnapshot = kernelbase.PssCaptureSnapshot
+  PssFreeSnapshot = kernelbase.PssFreeSnapshot
+  PssQuerySnapshot = kernelbase.PssQuerySnapshot
+  PulseEvent = kernelbase.PulseEvent
+  PurgeComm = kernelbase.PurgeComm
+  QT_Thunk = krnl386.exe16.QT_Thunk
+  QueryActCtxSettingsW = kernelbase.QueryActCtxSettingsW
+  QueryActCtxW = kernelbase.QueryActCtxW
+  QueryDepthSList = NTDLL.RtlQueryDepthSList
+  QueryDosDeviceA@12
+  QueryDosDeviceW = kernelbase.QueryDosDeviceW
+  QueryFullProcessImageNameA = kernelbase.QueryFullProcessImageNameA
+  QueryFullProcessImageNameW = kernelbase.QueryFullProcessImageNameW
+  QueryIdleProcessorCycleTime = kernelbase.QueryIdleProcessorCycleTime
+  QueryIdleProcessorCycleTimeEx = kernelbase.QueryIdleProcessorCycleTimeEx
+  QueryInformationJobObject@20
+  QueryMemoryResourceNotification = kernelbase.QueryMemoryResourceNotification
+  QueryPerformanceCounter = kernelbase.QueryPerformanceCounter
+  QueryPerformanceFrequency = kernelbase.QueryPerformanceFrequency
+  QueryProcessCycleTime = kernelbase.QueryProcessCycleTime
+  QueryThreadCycleTime = kernelbase.QueryThreadCycleTime
+  QueryThreadpoolStackInformation = kernelbase.QueryThreadpoolStackInformation
+  QueryUnbiasedInterruptTime = kernelbase.QueryUnbiasedInterruptTime
+  QueueUserAPC = kernelbase.QueueUserAPC
+  QueueUserAPC2 = kernelbase.QueueUserAPC2
+  QueueUserWorkItem = kernelbase.QueueUserWorkItem
+  RaiseException = kernelbase.RaiseException
+  RaiseFailFastException = kernelbase.RaiseFailFastException
+  ReadConsoleA = kernelbase.ReadConsoleA
+  ReadConsoleInputA = kernelbase.ReadConsoleInputA
+  ReadConsoleInputExA = kernelbase.ReadConsoleInputExA
+  ReadConsoleInputExW = kernelbase.ReadConsoleInputExW
+  ReadConsoleInputW = kernelbase.ReadConsoleInputW
+  ReadConsoleOutputA = kernelbase.ReadConsoleOutputA
+  ReadConsoleOutputAttribute = kernelbase.ReadConsoleOutputAttribute
+  ReadConsoleOutputCharacterA = kernelbase.ReadConsoleOutputCharacterA
+  ReadConsoleOutputCharacterW = kernelbase.ReadConsoleOutputCharacterW
+  ReadConsoleOutputW = kernelbase.ReadConsoleOutputW
+  ReadConsoleW = kernelbase.ReadConsoleW
+  ReadDirectoryChangesW = kernelbase.ReadDirectoryChangesW
+  ReadFile = kernelbase.ReadFile
+  ReadFileEx = kernelbase.ReadFileEx
+  ReadFileScatter = kernelbase.ReadFileScatter
+  ReadProcessMemory = kernelbase.ReadProcessMemory
+  RegCloseKey = kernelbase.RegCloseKey
+  RegCreateKeyExA = kernelbase.RegCreateKeyExA
+  RegCreateKeyExW = kernelbase.RegCreateKeyExW
+  RegDeleteKeyExA = kernelbase.RegDeleteKeyExA
+  RegDeleteKeyExW = kernelbase.RegDeleteKeyExW
+  RegDeleteTreeA = kernelbase.RegDeleteTreeA
+  RegDeleteTreeW = kernelbase.RegDeleteTreeW
+  RegDeleteValueA = kernelbase.RegDeleteValueA
+  RegDeleteValueW = kernelbase.RegDeleteValueW
+  RegEnumKeyExA = kernelbase.RegEnumKeyExA
+  RegEnumKeyExW = kernelbase.RegEnumKeyExW
+  RegEnumValueA = kernelbase.RegEnumValueA
+  RegEnumValueW = kernelbase.RegEnumValueW
+  RegFlushKey = kernelbase.RegFlushKey
+  RegGetKeySecurity = kernelbase.RegGetKeySecurity
+  RegGetValueA = kernelbase.RegGetValueA
+  RegGetValueW = kernelbase.RegGetValueW
+  RegLoadKeyA = kernelbase.RegLoadKeyA
+  RegLoadKeyW = kernelbase.RegLoadKeyW
+  RegLoadMUIStringA = kernelbase.RegLoadMUIStringA
+  RegLoadMUIStringW = kernelbase.RegLoadMUIStringW
+  RegNotifyChangeKeyValue = kernelbase.RegNotifyChangeKeyValue
+  RegOpenCurrentUser = kernelbase.RegOpenCurrentUser
+  RegOpenKeyExA = kernelbase.RegOpenKeyExA
+  RegOpenKeyExW = kernelbase.RegOpenKeyExW
+  RegOpenUserClassesRoot = kernelbase.RegOpenUserClassesRoot
+  RegQueryInfoKeyA = kernelbase.RegQueryInfoKeyA
+  RegQueryInfoKeyW = kernelbase.RegQueryInfoKeyW
+  RegQueryValueExA = kernelbase.RegQueryValueExA
+  RegQueryValueExW = kernelbase.RegQueryValueExW
+  RegRestoreKeyA = kernelbase.RegRestoreKeyA
+  RegRestoreKeyW = kernelbase.RegRestoreKeyW
+  RegSaveKeyExA = kernelbase.RegSaveKeyExA
+  RegSaveKeyExW = kernelbase.RegSaveKeyExW
+  RegSetKeySecurity = kernelbase.RegSetKeySecurity
+  RegSetValueExA = kernelbase.RegSetValueExA
+  RegSetValueExW = kernelbase.RegSetValueExW
+  RegUnLoadKeyA = kernelbase.RegUnLoadKeyA
+  RegUnLoadKeyW = kernelbase.RegUnLoadKeyW
+  RegisterApplicationRecoveryCallback@16
+  RegisterApplicationRestart@8
+  RegisterServiceProcess@8
+  RegisterWaitForInputIdle@4
+  RegisterWaitForSingleObject@24
+  RegisterWaitForSingleObjectEx = kernelbase.RegisterWaitForSingleObjectEx
+  ReinitializeCriticalSection@4
+  ReleaseActCtx = kernelbase.ReleaseActCtx
+  ReleaseMutex = kernelbase.ReleaseMutex
+  ReleaseMutexWhenCallbackReturns = NTDLL.TpCallbackReleaseMutexOnCompletion
+  ReleaseSemaphore = kernelbase.ReleaseSemaphore
+  ReleaseSemaphoreWhenCallbackReturns = NTDLL.TpCallbackReleaseSemaphoreOnCompletion
+  ReleaseSRWLockExclusive@4 = NTDLL.RtlReleaseSRWLockExclusive
+  ReleaseSRWLockShared@4 = NTDLL.RtlReleaseSRWLockShared
+  RemoveDirectoryA = kernelbase.RemoveDirectoryA
+  RemoveDirectoryW = kernelbase.RemoveDirectoryW
+  RemoveVectoredContinueHandler = NTDLL.RtlRemoveVectoredContinueHandler
+  RemoveVectoredExceptionHandler = NTDLL.RtlRemoveVectoredExceptionHandler
+  ReOpenFile = kernelbase.ReOpenFile
+  ReplaceFile = kernelbase.ReplaceFileW
+  ReplaceFileA@24
+  ReplaceFileW = kernelbase.ReplaceFileW
+  RemoveDirectoryTransactedA@8
+  RemoveDirectoryTransactedW@8
+  RemoveDllDirectory = kernelbase.RemoveDllDirectory
+  RequestDeviceWakeup@4
+  RequestWakeupLatency@4
+  ResetEvent = kernelbase.ResetEvent
+  ResetWriteWatch = kernelbase.ResetWriteWatch
+  ResizePseudoConsole = kernelbase.ResizePseudoConsole
+  ResolveDelayLoadedAPI = NTDLL.LdrResolveDelayLoadedAPI
+  ResolveLocaleName = kernelbase.ResolveLocaleName
+  RestoreLastError = NTDLL.RtlRestoreLastWin32Error
+  ResumeThread = kernelbase.ResumeThread
+  RtlCaptureContext = kernelbase.RtlCaptureContext
+  RtlCaptureStackBackTrace = NTDLL.RtlCaptureStackBackTrace
+  RtlCompareMemory = NTDLL.RtlCompareMemory
+  RtlCopyMemory = NTDLL.RtlCopyMemory
+  RtlFillMemory = NTDLL.RtlFillMemory
+  RtlMoveMemory = NTDLL.RtlMoveMemory
+  RtlPcToFileHeader = NTDLL.RtlPcToFileHeader
+  RtlRestoreContext = kernelbase.RtlRestoreContext
+  RtlUnwind = NTDLL.RtlUnwind
+  RtlUnwindEx = NTDLL.RtlUnwindEx
+  RtlVirtualUnwind = NTDLL.RtlVirtualUnwind
+  RtlZeroMemory = NTDLL.RtlZeroMemory
+  SMapLS = krnl386.exe16.SMapLS
+  SMapLS_IP_EBP_12 = krnl386.exe16.SMapLS_IP_EBP_12
+  SMapLS_IP_EBP_16 = krnl386.exe16.SMapLS_IP_EBP_16
+  SMapLS_IP_EBP_20 = krnl386.exe16.SMapLS_IP_EBP_20
+  SMapLS_IP_EBP_24 = krnl386.exe16.SMapLS_IP_EBP_24
+  SMapLS_IP_EBP_28 = krnl386.exe16.SMapLS_IP_EBP_28
+  SMapLS_IP_EBP_32 = krnl386.exe16.SMapLS_IP_EBP_32
+  SMapLS_IP_EBP_36 = krnl386.exe16.SMapLS_IP_EBP_36
+  SMapLS_IP_EBP_40 = krnl386.exe16.SMapLS_IP_EBP_40
+  SMapLS_IP_EBP_8 = krnl386.exe16.SMapLS_IP_EBP_8
+  SUnMapLS = krnl386.exe16.SUnMapLS
+  SUnMapLS_IP_EBP_12 = krnl386.exe16.SUnMapLS_IP_EBP_12
+  SUnMapLS_IP_EBP_16 = krnl386.exe16.SUnMapLS_IP_EBP_16
+  SUnMapLS_IP_EBP_20 = krnl386.exe16.SUnMapLS_IP_EBP_20
+  SUnMapLS_IP_EBP_24 = krnl386.exe16.SUnMapLS_IP_EBP_24
+  SUnMapLS_IP_EBP_28 = krnl386.exe16.SUnMapLS_IP_EBP_28
+  SUnMapLS_IP_EBP_32 = krnl386.exe16.SUnMapLS_IP_EBP_32
+  SUnMapLS_IP_EBP_36 = krnl386.exe16.SUnMapLS_IP_EBP_36
+  SUnMapLS_IP_EBP_40 = krnl386.exe16.SUnMapLS_IP_EBP_40
+  SUnMapLS_IP_EBP_8 = krnl386.exe16.SUnMapLS_IP_EBP_8
+  ScrollConsoleScreenBufferA = kernelbase.ScrollConsoleScreenBufferA
+  ScrollConsoleScreenBufferW = kernelbase.ScrollConsoleScreenBufferW
+  SearchPathA = kernelbase.SearchPathA
+  SearchPathW = kernelbase.SearchPathW
+  SetCPGlobal@4
+  SetCachedSigningLevel = kernelbase.SetCachedSigningLevel
+  SetCalendarInfoA@16
+  SetCalendarInfoW = kernelbase.SetCalendarInfoW
+  SetCommBreak = kernelbase.SetCommBreak
+  SetCommConfig = kernelbase.SetCommConfig
+  SetCommMask = kernelbase.SetCommMask
+  SetCommState = kernelbase.SetCommState
+  SetCommTimeouts = kernelbase.SetCommTimeouts
+  SetComputerNameA = kernelbase.SetComputerNameA
+  SetComputerNameExA = kernelbase.SetComputerNameExA
+  SetComputerNameExW = kernelbase.SetComputerNameExW
+  SetComputerNameW = kernelbase.SetComputerNameW
+  SetConsoleActiveScreenBuffer = kernelbase.SetConsoleActiveScreenBuffer
+  SetConsoleCP = kernelbase.SetConsoleCP
+  SetConsoleCtrlHandler = kernelbase.SetConsoleCtrlHandler
+  SetConsoleCursorInfo = kernelbase.SetConsoleCursorInfo
+  SetConsoleCursorPosition = kernelbase.SetConsoleCursorPosition
+  SetConsoleDisplayMode = kernelbase.SetConsoleDisplayMode
+  SetConsoleFont@8
+  SetConsoleIcon@4
+  SetConsoleInputExeNameA = kernelbase.SetConsoleInputExeNameA
+  SetConsoleInputExeNameW = kernelbase.SetConsoleInputExeNameW
+  SetConsoleKeyShortcuts@16
+  SetConsoleMode = kernelbase.SetConsoleMode
+  SetConsoleOutputCP = kernelbase.SetConsoleOutputCP
+  SetConsoleScreenBufferInfoEx = kernelbase.SetConsoleScreenBufferInfoEx
+  SetConsoleScreenBufferSize = kernelbase.SetConsoleScreenBufferSize
+  SetConsoleTextAttribute = kernelbase.SetConsoleTextAttribute
+  SetConsoleTitleA = kernelbase.SetConsoleTitleA
+  SetConsoleTitleW = kernelbase.SetConsoleTitleW
+  SetConsoleWindowInfo = kernelbase.SetConsoleWindowInfo
+  SetCriticalSectionSpinCount = NTDLL.RtlSetCriticalSectionSpinCount
+  SetCurrentConsoleFontEx = kernelbase.SetCurrentConsoleFontEx
+  SetCurrentDirectoryA = kernelbase.SetCurrentDirectoryA
+  SetCurrentDirectoryW = kernelbase.SetCurrentDirectoryW
+  SetDefaultCommConfigA@12
+  SetDefaultCommConfigW@12
+  SetDefaultDllDirectories = kernelbase.SetDefaultDllDirectories
+  SetDllDirectoryA@4
+  SetDllDirectoryW@4
+  SetEndOfFile = kernelbase.SetEndOfFile
+  SetEnvironmentStringsA = kernelbase.SetEnvironmentStringsA
+  SetEnvironmentStringsW = kernelbase.SetEnvironmentStringsW
+  SetEnvironmentVariableA = kernelbase.SetEnvironmentVariableA
+  SetEnvironmentVariableW = kernelbase.SetEnvironmentVariableW
+  SetErrorMode = kernelbase.SetErrorMode
+  SetEvent = kernelbase.SetEvent
+  SetEventWhenCallbackReturns = NTDLL.TpCallbackSetEventOnCompletion
+  SetFileApisToANSI = kernelbase.SetFileApisToANSI
+  SetFileApisToOEM = kernelbase.SetFileApisToOEM
+  SetFileAttributesA = kernelbase.SetFileAttributesA
+  SetFileAttributesW = kernelbase.SetFileAttributesW
+  SetFileCompletionNotificationModes@8
+  SetFileInformationByHandle = kernelbase.SetFileInformationByHandle
+  SetFilePointer = kernelbase.SetFilePointer
+  SetFilePointerEx = kernelbase.SetFilePointerEx
+  SetFileTime = kernelbase.SetFileTime
+  SetFileValidData = kernelbase.SetFileValidData
+  SetFirmwareEnvironmentVariableA@16
+  SetFirmwareEnvironmentVariableW@16
+  SetHandleContext@8
+  SetHandleCount@4
+  SetHandleInformation = kernelbase.SetHandleInformation
+  SetInformationJobObject@16
+  SetLocalTime = kernelbase.SetLocalTime
+  SetLocaleInfoA@12
+  SetLocaleInfoW = kernelbase.SetLocaleInfoW
+  SetMailslotInfo@8
+  SetNamedPipeHandleState = kernelbase.SetNamedPipeHandleState
+  SetPriorityClass = kernelbase.SetPriorityClass
+  SetProcessAffinityMask@8
+  SetProcessAffinityUpdateMode = kernelbase.SetProcessAffinityUpdateMode
+  SetProcessDefaultCpuSets = kernelbase.SetProcessDefaultCpuSets
+  SetProcessDEPPolicy@4
+  SetProcessInformation = kernelbase.SetProcessInformation
+  SetProcessMitigationPolicy = kernelbase.SetProcessMitigationPolicy
+  SetProcessPreferredUILanguages = kernelbase.SetProcessPreferredUILanguages
+  SetProcessPriorityBoost = kernelbase.SetProcessPriorityBoost
+  SetProcessShutdownParameters = kernelbase.SetProcessShutdownParameters
+  SetProcessWorkingSetSize@12
+  SetProcessWorkingSetSizeEx = kernelbase.SetProcessWorkingSetSizeEx
+  SetSearchPathMode@4
+  SetStdHandle = kernelbase.SetStdHandle
+  SetStdHandleEx = kernelbase.SetStdHandleEx
+  SetSystemFileCacheSize = kernelbase.SetSystemFileCacheSize
+  SetSystemPowerState@8
+  SetSystemTime = kernelbase.SetSystemTime
+  SetSystemTimeAdjustment = kernelbase.SetSystemTimeAdjustment
+  SetTapeParameters@12
+  SetTapePosition@24
+  SetTermsrvAppInstallMode@4
+  SetThreadAffinityMask@8
+  SetThreadContext = kernelbase.SetThreadContext
+  SetThreadDescription = kernelbase.SetThreadDescription
+  SetThreadErrorMode = kernelbase.SetThreadErrorMode
+  SetThreadExecutionState@4
+  SetThreadGroupAffinity = kernelbase.SetThreadGroupAffinity
+  SetThreadIdealProcessor = kernelbase.SetThreadIdealProcessor
+  SetThreadIdealProcessorEx = kernelbase.SetThreadIdealProcessorEx
+  SetThreadInformation = kernelbase.SetThreadInformation
+  SetThreadLocale = kernelbase.SetThreadLocale
+  SetThreadPreferredUILanguages = kernelbase.SetThreadPreferredUILanguages
+  SetThreadPriority = kernelbase.SetThreadPriority
+  SetThreadPriorityBoost = kernelbase.SetThreadPriorityBoost
+  SetThreadSelectedCpuSets = kernelbase.SetThreadSelectedCpuSets
+  SetThreadStackGuarantee = kernelbase.SetThreadStackGuarantee
+  SetThreadToken = kernelbase.SetThreadToken
+  SetThreadUILanguage = kernelbase.SetThreadUILanguage
+  SetThreadpoolStackInformation = kernelbase.SetThreadpoolStackInformation
+  SetThreadpoolThreadMaximum = NTDLL.TpSetPoolMaxThreads
+  SetThreadpoolThreadMinimum = NTDLL.TpSetPoolMinThreads
+  SetThreadpoolTimer = NTDLL.TpSetTimer
+  SetThreadpoolTimerEx = NTDLL.TpSetTimerEx
+  SetThreadpoolWait = NTDLL.TpSetWait
+  SetTimeZoneInformation = kernelbase.SetTimeZoneInformation
+  SetUnhandledExceptionFilter = kernelbase.SetUnhandledExceptionFilter
+  SetUserGeoID = kernelbase.SetUserGeoID
+  SetUserGeoName = kernelbase.SetUserGeoName
+  SetVolumeLabelA@8
+  SetVolumeLabelW@8
+  SetVolumeMountPointA@8
+  SetVolumeMountPointW@8
+  SetWaitableTimer = kernelbase.SetWaitableTimer
+  SetWaitableTimerEx = kernelbase.SetWaitableTimerEx
+  SetupComm = kernelbase.SetupComm
+  SignalObjectAndWait = kernelbase.SignalObjectAndWait
+  SizeofResource = kernelbase.SizeofResource
+  Sleep = kernelbase.Sleep
+  SleepConditionVariableCS = kernelbase.SleepConditionVariableCS
+  SleepConditionVariableSRW = kernelbase.SleepConditionVariableSRW
+  SleepEx = kernelbase.SleepEx
+  StartThreadpoolIo = NTDLL.TpStartAsyncIoOperation
+  SubmitThreadpoolWork = NTDLL.TpPostWork
+  SuspendThread = kernelbase.SuspendThread
+  SwitchToFiber = kernelbase.SwitchToFiber
+  SwitchToThread = kernelbase.SwitchToThread
+  SystemTimeToFileTime = kernelbase.SystemTimeToFileTime
+  SystemTimeToTzSpecificLocalTime = kernelbase.SystemTimeToTzSpecificLocalTime
+  SystemTimeToTzSpecificLocalTimeEx = kernelbase.SystemTimeToTzSpecificLocalTimeEx
+  TerminateJobObject@8
+  TerminateProcess = kernelbase.TerminateProcess
+  TerminateThread = kernelbase.TerminateThread
+  TermsrvAppInstallMode@0
+  Thread32First@8
+  Thread32Next@8
+  ThunkConnect32 = krnl386.exe16.ThunkConnect32
+  TlsAlloc = kernelbase.TlsAlloc
+  TlsAllocInternal = kernelbase.TlsAlloc
+  TlsFree = kernelbase.TlsFree
+  TlsFreeInternal = kernelbase.TlsFree
+  TlsGetValue = kernelbase.TlsGetValue
+  TlsSetValue = kernelbase.TlsSetValue
+  Toolhelp32ReadProcessMemory@20
+  TransactNamedPipe = kernelbase.TransactNamedPipe
+  TransmitCommChar = kernelbase.TransmitCommChar
+  TryAcquireSRWLockExclusive = NTDLL.RtlTryAcquireSRWLockExclusive
+  TryAcquireSRWLockShared = NTDLL.RtlTryAcquireSRWLockShared
+  TryEnterCriticalSection = NTDLL.RtlTryEnterCriticalSection
+  TrySubmitThreadpoolCallback = kernelbase.TrySubmitThreadpoolCallback
+  TzSpecificLocalTimeToSystemTime = kernelbase.TzSpecificLocalTimeToSystemTime
+  TzSpecificLocalTimeToSystemTimeEx = kernelbase.TzSpecificLocalTimeToSystemTimeEx
+  UTRegister = krnl386.exe16.UTRegister
+  UTUnRegister = krnl386.exe16.UTUnRegister
+  UnMapLS = krnl386.exe16.UnMapLS
+  UnMapSLFixArray = krnl386.exe16.UnMapSLFixArray
+  UnhandledExceptionFilter = kernelbase.UnhandledExceptionFilter
+  UninitializeCriticalSection@4
+  UnlockFile = kernelbase.UnlockFile
+  UnlockFileEx = kernelbase.UnlockFileEx
+  UnmapViewOfFile = kernelbase.UnmapViewOfFile
+  UnmapViewOfFileEx = kernelbase.UnmapViewOfFileEx
+  UnregisterApplicationRestart@0
+  UnregisterWait@4
+  UnregisterWaitEx = kernelbase.UnregisterWaitEx
+  UpdateProcThreadAttribute = kernelbase.UpdateProcThreadAttribute
+  UpdateResourceA@24
+  UpdateResourceW@24
+  VerLanguageNameA = kernelbase.VerLanguageNameA
+  VerLanguageNameW = kernelbase.VerLanguageNameW
+  VerSetConditionMask = NTDLL.VerSetConditionMask
+  VerifyConsoleIoHandle@4
+  VerifyVersionInfoA@16
+  VerifyVersionInfoW@16
+  VirtualAlloc = kernelbase.VirtualAlloc
+  VirtualAllocEx = kernelbase.VirtualAllocEx
+  VirtualAllocExNuma = kernelbase.VirtualAllocExNuma
+  VirtualFree = kernelbase.VirtualFree
+  VirtualFreeEx = kernelbase.VirtualFreeEx
+  VirtualLock = kernelbase.VirtualLock
+  VirtualProtect = kernelbase.VirtualProtect
+  VirtualProtectEx = kernelbase.VirtualProtectEx
+  VirtualQuery = kernelbase.VirtualQuery
+  VirtualQueryEx = kernelbase.VirtualQueryEx
+  VirtualUnlock = kernelbase.VirtualUnlock
+  WTSGetActiveConsoleSessionId@0
+  WaitCommEvent = kernelbase.WaitCommEvent
+  WaitForDebugEvent = kernelbase.WaitForDebugEvent
+  WaitForDebugEventEx = kernelbase.WaitForDebugEventEx
+  WaitForMultipleObjects = kernelbase.WaitForMultipleObjects
+  WaitForMultipleObjectsEx = kernelbase.WaitForMultipleObjectsEx
+  WaitForSingleObject = kernelbase.WaitForSingleObject
+  WaitForSingleObjectEx = kernelbase.WaitForSingleObjectEx
+  WaitForThreadpoolIoCallbacks = NTDLL.TpWaitForIoCompletion
+  WaitForThreadpoolTimerCallbacks = NTDLL.TpWaitForTimer
+  WaitForThreadpoolWaitCallbacks = NTDLL.TpWaitForWait
+  WaitForThreadpoolWorkCallbacks = NTDLL.TpWaitForWork
+  WaitNamedPipeA@8
+  WaitNamedPipeW = kernelbase.WaitNamedPipeW
+  WakeAllConditionVariable = NTDLL.RtlWakeAllConditionVariable
+  WakeConditionVariable = NTDLL.RtlWakeConditionVariable
+  WerGetFlags = kernelbase.WerGetFlags
+  WerRegisterCustomMetadata = kernelbase.WerRegisterCustomMetadata
+  WerRegisterFile = kernelbase.WerRegisterFile
+  WerRegisterMemoryBlock = kernelbase.WerRegisterMemoryBlock
+  WerRegisterRuntimeExceptionModule = kernelbase.WerRegisterRuntimeExceptionModule
+  WerSetFlags = kernelbase.WerSetFlags
+  WerUnregisterCustomMetadata = kernelbase.WerUnregisterCustomMetadata
+  WerUnregisterFile = kernelbase.WerUnregisterFile
+  WerUnregisterMemoryBlock = kernelbase.WerUnregisterMemoryBlock
+  WerUnregisterRuntimeExceptionModule = kernelbase.WerUnregisterRuntimeExceptionModule
+  WideCharToMultiByte = kernelbase.WideCharToMultiByte
+  WinExec@8
+  Wow64DisableWow64FsRedirection = kernelbase.Wow64DisableWow64FsRedirection
+  Wow64EnableWow64FsRedirection = kernelbase.Wow64EnableWow64FsRedirection
+  Wow64GetThreadContext = kernelbase.Wow64GetThreadContext
+  Wow64GetThreadSelectorEntry@12
+  Wow64RevertWow64FsRedirection = kernelbase.Wow64RevertWow64FsRedirection
+  Wow64SetThreadContext = kernelbase.Wow64SetThreadContext
+  WriteConsoleA = kernelbase.WriteConsoleA
+  WriteConsoleInputA = kernelbase.WriteConsoleInputA
+  WriteConsoleInputW = kernelbase.WriteConsoleInputW
+  WriteConsoleOutputA = kernelbase.WriteConsoleOutputA
+  WriteConsoleOutputAttribute = kernelbase.WriteConsoleOutputAttribute
+  WriteConsoleOutputCharacterA = kernelbase.WriteConsoleOutputCharacterA
+  WriteConsoleOutputCharacterW = kernelbase.WriteConsoleOutputCharacterW
+  WriteConsoleOutputW = kernelbase.WriteConsoleOutputW
+  WriteConsoleW = kernelbase.WriteConsoleW
+  WriteFile = kernelbase.WriteFile
+  WriteFileEx = kernelbase.WriteFileEx
+  WriteFileGather = kernelbase.WriteFileGather
+  WritePrivateProfileSectionA@12
+  WritePrivateProfileSectionW@12
+  WritePrivateProfileStringA@16
+  WritePrivateProfileStringW@16
+  WritePrivateProfileStructA@20
+  WritePrivateProfileStructW@20
+  WriteProcessMemory = kernelbase.WriteProcessMemory
+  WriteProfileSectionA@8
+  WriteProfileSectionW@8
+  WriteProfileStringA@12
+  WriteProfileStringW@12
+  WriteTapemark@16
+  ZombifyActCtx = kernelbase.ZombifyActCtx
+  _hread@12
+  _hwrite@12
+  _lclose@4
+  _lcreat@8
+  _llseek@12
+  _lopen@8
+  _lread@12
+  _lwrite@12
+  lstrcat = lstrcatA@8
+  lstrcatA@8
+  lstrcatW@8
+  lstrcmp = kernelbase.lstrcmp
+  lstrcmpA = kernelbase.lstrcmpA
+  lstrcmpW = kernelbase.lstrcmpW
+  lstrcmpi = kernelbase.lstrcmpi
+  lstrcmpiA = kernelbase.lstrcmpiA
+  lstrcmpiW = kernelbase.lstrcmpiW
+  lstrcpy = lstrcpyA@8
+  lstrcpyA@8
+  lstrcpyW@8
+  lstrcpyn = kernelbase.lstrcpyn
+  lstrcpynA = kernelbase.lstrcpynA
+  lstrcpynW = kernelbase.lstrcpynW
+  lstrlen = kernelbase.lstrlen
+  lstrlenA = kernelbase.lstrlenA
+  lstrlenW = kernelbase.lstrlenW
+  timeBeginPeriod@4
+  timeEndPeriod@4
+  timeGetDevCaps@8
+  timeGetSystemTime@8
+  timeGetTime@0
+  wine_get_unix_file_name
+  wine_get_dos_file_name
