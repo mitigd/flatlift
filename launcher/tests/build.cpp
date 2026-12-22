@@ -30,6 +30,18 @@ int main(int,char**) {
     status=wait(build);assert(status.failed && !status.success && !status.action.empty());
     assert(status.issue==BuildIssue::Runtime);
     {std::ifstream in(game/"GAME.EXE");std::string text((std::istreambuf_iterator<char>(in)),{});assert(text=="original game bytes");}
+    // game_dll: must be in the game folder; live_code: hex lo-hi ranges.
+    std::ofstream(port/"port-build.ini")<<"guest=GAME.EXE\noutput=game-native\ngame_dll=HELPER.DLL\nlive_code=4e6a96-4e6a9e\nlive_code=4f03af-4f03b0\n";
+    build.start(port,{},game,data,tools);
+    status=wait(build);assert(status.failed && status.issue==BuildIssue::GameFolder && status.message.find("HELPER.DLL")!=std::string::npos);
+    std::ofstream(game/"HELPER.DLL")<<"helper";
+    build.start(port,{},game,data,tools);
+    status=wait(build);assert(status.failed && status.issue==BuildIssue::Runtime);
+    for(const char* bad:{"4e6a96","9-1","xyz-4","1-2,3-4"}) {
+        std::ofstream(port/"port-build.ini")<<"guest=GAME.EXE\noutput=game-native\nlive_code="<<bad<<"\n";
+        build.start(port,{},game,data,tools);
+        status=wait(build);assert(status.failed && status.action.find("live_code")!=std::string::npos);
+    }
     // current-build.txt: game executable, then original executable; LF or CRLF.
     std::ofstream(data/"game.exe")<<"built";
     for(const char* eol:{"\n","\r\n"}) {
@@ -38,6 +50,6 @@ int main(int,char**) {
     }
     fs::remove(data/"game.exe");assert(!publishedBuild(data)); // gone files: no Play
     fs::remove_all(root);
-    std::cout<<"Passed: missing folders/package/runtime, actionable errors, early failure logs, original files preserved, published build detection\n";
+    std::cout<<"Passed: missing folders/package/runtime, actionable errors, early failure logs, original files preserved, game DLLs, live code ranges, published build detection\n";
     return 0;
 }

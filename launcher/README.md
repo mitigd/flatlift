@@ -172,6 +172,16 @@ dll=advapi32.dll
 dll=winmm.dll
 ```
 
+| Key | Meaning |
+| --- | --- |
+| `guest` | Game executable, in the player's game folder |
+| `output` | Name of the native build |
+| `dll` | Wine DLL to lift, from Flatlift's prepared set. Repeatable |
+| `game_dll` | DLL to lift from the player's game folder. Repeatable |
+| `live_code` | Hex address range `lo-hi` of code the game patches as it runs: its immediates are read from memory (flatlift's `FL_LIVE_CODE`). One range a line; repeatable |
+
+DLLs are lifted in the order listed, `dll` and `game_dll` together.
+
 The builder lifts the declared executable and DLLs, compiles generated code and
 port sources using the downloaded compiler (several files at once: half the
 logical cores, fewer if available memory is under 1 GiB a job), links the native

@@ -23,7 +23,16 @@ struct BuildError : std::runtime_error {
     BuildError(BuildIssue type,std::string message,std::string next)
         :std::runtime_error(std::move(message)),issue(type),action(std::move(next)){}
 };
-struct Recipe {std::string guest,output;std::vector<std::string> dlls;};
+// dlls: DLLs to lift, in order; fromGame ones come from the player's game folder.
+struct RecipeDll {std::string name;bool fromGame;};
+struct Recipe {std::string guest,output,liveCode;std::vector<RecipeDll> dlls;};
+// "lo-hi" in hex, lo < hi: the form flatlift's FL_LIVE_CODE takes.
+bool codeRange(const std::string& s){
+    auto dash=s.find('-');if(dash==std::string::npos) return false;
+    auto lo=s.substr(0,dash),hi=s.substr(dash+1);
+    for(auto& n:{lo,hi}) if(n.empty() || n.size()>8 || n.find_first_not_of("0123456789abcdefABCDEF")!=std::string::npos) return false;
+    return std::stoul(lo,nullptr,16)<std::stoul(hi,nullptr,16);
+}
 Recipe recipe(const fs::path& port){
     std::ifstream in(port/"port-build.ini");
     if(!in) throw BuildError(BuildIssue::Package,"The launcher package is missing its game build configuration.",
@@ -34,12 +43,17 @@ Recipe recipe(const fs::path& port){
         if(line.empty() || line[0]=='#') continue;
         auto sep=line.find('=');if(sep==std::string::npos) throw std::runtime_error("Invalid port build configuration");
         auto key=line.substr(0,sep),value=line.substr(sep+1);
-        if(key!="dll" && !seen.insert(key).second) throw std::runtime_error("Duplicate port build setting");
+        if(key!="dll" && key!="game_dll" && key!="live_code" && !seen.insert(key).second) throw std::runtime_error("Duplicate port build setting");
         if(key=="guest") r.guest=value;else if(key=="output") r.output=value;
-        else if(key=="dll") r.dlls.push_back(value);else throw std::runtime_error("Unknown port build setting: "+key);
+        else if(key=="dll" || key=="game_dll") r.dlls.push_back({value,key=="game_dll"});
+        else if(key=="live_code"){
+            if(!codeRange(value)) throw std::runtime_error("Invalid live_code range: "+value);
+            r.liveCode+=(r.liveCode.empty()?"":",")+value;
+        }
+        else throw std::runtime_error("Unknown port build setting: "+key);
     }
     for(auto& s:{r.guest,r.output}) if(s.empty() || path(s).filename()!=path(s) || s=="." || s=="..") throw std::runtime_error("Port executable names must be filenames");
-    for(auto& s:r.dlls) if(s.empty() || path(s).filename()!=path(s) || s=="." || s=="..") throw std::runtime_error("Port DLL names must be filenames");
+    for(auto& [s,fromGame]:r.dlls) if(s.empty() || path(s).filename()!=path(s) || s=="." || s=="..") throw std::runtime_error("Port DLL names must be filenames");
     return r;
 }
 }
@@ -117,6 +131,9 @@ void Build::command(const std::vector<std::string>& args,const fs::path& cwd,con
     SDL_SetEnvironmentVariable(env,"CC",u8(cc).c_str(),true);SDL_SetEnvironmentVariable(env,"CXX",u8(cxx).c_str(),true);
     // flatlift reads the runtime sources to list host-implemented APIs.
     if(!flatliftRoot_.empty()) SDL_SetEnvironmentVariable(env,"FLATLIFT_ROOT",u8(flatliftRoot_).c_str(),true);
+    // Only the port's own ranges apply, never the user's environment.
+    if(liveCode_.empty()) SDL_UnsetEnvironmentVariable(env,"FL_LIVE_CODE");
+    else SDL_SetEnvironmentVariable(env,"FL_LIVE_CODE",liveCode_.c_str(),true);
     const char* oldPath=SDL_GetEnvironmentVariable(env,"PATH");
 #ifdef _WIN32
     const char* separator=";";
@@ -190,9 +207,11 @@ void Build::start(fs::path port,fs::path flatlift,fs::path game,fs::path data,co
             auto config=recipe(port);
             if(!fs::is_regular_file(game/path(config.guest))) throw BuildError(BuildIssue::GameFolder,
                 "The selected folder does not contain "+config.guest+".","Locate the installed game folder in Setup.");
+            for(auto& [dll,fromGame]:config.dlls) if(fromGame && !fs::is_regular_file(game/path(dll))) throw BuildError(BuildIssue::GameFolder,
+                "The selected folder does not contain "+dll+".","This port needs it from your game. Choose a complete installation in Setup.");
             if(flatlift.empty()) throw BuildError(BuildIssue::Runtime,"This package is missing the Flatlift build tools.",
                 "Install the complete port source package with its pinned Flatlift dependency.");
-            flatliftRoot_=flatlift;
+            flatliftRoot_=flatlift;liveCode_=config.liveCode;
             update(1,"Checking build dependencies…");
 #ifdef _WIN32
             // Staged by tools/port/windows-runtime.sh.
@@ -209,8 +228,9 @@ void Build::start(fs::path port,fs::path flatlift,fs::path game,fs::path data,co
             auto build=data/"build",gen=build/"gen",obj=build/"obj";
             fs::create_directories(gen);fs::create_directories(obj);
             update(2,"Recompiling game…");
-            std::vector<std::string> lift{u8(fl),"--recomp",u8(game/path(config.guest)),"--overrides",u8(port/"overrides")};
-            for(auto& dll:config.dlls){auto file=flatlift/"winedll/build/bin"/path(dll);if(!fs::is_regular_file(file)) throw std::runtime_error("Missing prepared DLL: "+dll);lift.insert(lift.end(),{"--dll",u8(file)});}
+            std::vector<std::string> lift{u8(fl),"--recomp",u8(game/path(config.guest))};
+            if(fs::is_directory(port/"overrides")) lift.insert(lift.end(),{"--overrides",u8(port/"overrides")});
+            for(auto& [dll,fromGame]:config.dlls){auto file=(fromGame?game:flatlift/"winedll/build/bin")/path(dll);if(!fs::is_regular_file(file)) throw std::runtime_error("Missing prepared DLL: "+dll);lift.insert(lift.end(),{"--dll",u8(file)});}
             lift.insert(lift.end(),{"-o",u8(gen)});command(lift,port,toolDir,cc,cxx);
             std::vector<fs::path> sources;
             for(auto& e:fs::directory_iterator(gen)) if(e.is_regular_file() && e.path().extension()==".c") sources.push_back(e.path());

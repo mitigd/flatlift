@@ -135,7 +135,7 @@ struct App {
         auto flatlift=flatliftRoot.empty() && tools->runtime()?tools->runtime()->directory():flatliftRoot;
         build.start(portRoot,flatlift,gameHome,dataHome,tools->compiler(),discs);
     }
-    // Start the finished build as run.sh does: original executable as argument, game folder as cwd.
+    // Start the finished build: original executable as argument, game folder as cwd.
     void playGame() {
         if(!published) return;
         const std::string exe=utf8(published.executable),guest=utf8(published.guest),cwd=utf8(published.guest.parent_path());
@@ -366,7 +366,9 @@ struct App {
         bool wide = width >= 1050;
         if (wide) {
             rect({0,0,224,height},theme.surface);
-            text(name,28,31,26,theme.text,168);
+            int size = 26; // long names shrink to fit before they are cut off
+            while (size > 18 && label(name,size).w > 180) --size;
+            text(name,28,31+(26-size)*.7f,size,theme.text,180);
             text("GAME LAUNCHER",29,73,10,theme.muted);
             line(24,112,200,112,theme.border);
         } else {

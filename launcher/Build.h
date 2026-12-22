@@ -57,6 +57,7 @@ private:
     BuildStatus status_;
     std::ofstream* log_=nullptr;
     std::filesystem::path flatliftRoot_; // set by the worker before it runs tools
+    std::string liveCode_; // FL_LIVE_CODE for the lifter
     void update(int stage,std::string message,uint64_t done=0,uint64_t total=0);
     void log(std::string line);
     void logBlock(std::vector<std::string> lines);

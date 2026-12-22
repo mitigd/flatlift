@@ -1,17 +1,4 @@
 /.cache/
 /build/
-/docs/
 /winedll/build/
 /winedll/build-host/
-
-# Maintainer-only: kept locally, not published
-/tests/hello32.c
-/tests/hello_pe32.c
-/tests/mmx32.c
-/tests/smc32.c
-/tests/x87alias32.c
-/tools/difftest.cpp
-/tools/port/halo-*
-/tools/port/user32/
-/tools/port/gdi32/
-/tools/port/ddraw/
