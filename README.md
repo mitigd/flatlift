@@ -70,9 +70,13 @@ build that already plays. Over time a port leans on Wine less and less.
 
 ## Ports
 
+| Game | Port | Platforms | Notes |
+| --- | --- | --- | --- |
+| *Fable* (1996, Telstar) | [fable-1996-recomp](https://github.com/mitigd/fable-1996-recomp) | Linux, Windows | Native Vulkan presenter and SDL3 audio replace DirectDraw and the SOS sound library |
+
 A port is a small folder: `port-build.ini`, `config/`, `overrides/` and a
 launcher theme. Flatlift is vendored in it at a pinned revision. Ports ship no
-game code or data.
+game code or data. Fable's repository is a complete example.
 
 ```ini
 # port-build.ini
@@ -95,7 +99,7 @@ Requirements:
   SPIR-V headers.
 
 ```sh
-git clone --recursive <flatlift-repo-url> flatlift
+git clone --recursive https://github.com/mitigd/flatlift flatlift
 cd flatlift
 
 # Recompiler and runtime
@@ -112,6 +116,10 @@ ninja -C winedll/build
 For Windows, `tools/port/windows-runtime.sh [DEST]` cross-builds the runtime with
 llvm-mingw and stages a bundle for the launcher. The launcher builds separately
 with CMake ([launcher/README.md](launcher/README.md)).
+
+A port's release launchers come from `tools/port/linux-appimage.sh PORT_DIR`
+(`<Game>-x86_64.AppImage`) and `tools/port/windows-launcher.sh PORT_DIR`
+(`<Game>-windows-x86_64.zip`).
 
 Recompiling by hand, without the launcher:
 

@@ -1,5 +1,6 @@
 /* ntdll/rtl.c: Rtl Unicode/Ansi string conversions, DOS path helpers, last error. */
 #include "ntdll.h"
+#include "nls_data.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -294,19 +295,33 @@ uint32_t ntdll_load_nls_file(Ctx *c, const char *filename, uint32_t *out_size) {
             return cache[i].va;
         }
     }
-    char path[256];
-    snprintf(path, sizeof path, "/usr/share/wine/nls/%s", filename);
-    FILE *f = fopen(path, "rb");
-    if (!f) return 0;
-    fseek(f, 0, SEEK_END);
-    long fsz = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (fsz <= 0) { fclose(f); return 0; }
-    uint32_t va = win32_guest_alloc(c, (uint32_t)fsz);
-    if (!va) { fclose(f); return 0; }
-    size_t nr = fread(c->mem + va, 1, (size_t)fsz, f);
-    fclose(f);
-    if (nr != (size_t)fsz) return 0;
+    uint32_t va = 0;
+    long fsz = 0;
+    /* The tables Wine's kernelbase needs at start-up are compiled in. */
+    for (unsigned i = 0; i < fl_nls_count; ++i) {
+        if (strcmp(fl_nls_files[i].name, filename)) continue;
+        fsz = (long)fl_nls_files[i].size;
+        va = win32_guest_alloc(c, (uint32_t)fsz);
+        if (!va) return 0;
+        memcpy(c->mem + va, fl_nls_files[i].data, (size_t)fsz);
+        break;
+    }
+    if (!va) {
+        /* Other code pages: a Wine install's copy, where there is one (Linux). */
+        char path[256];
+        snprintf(path, sizeof path, "/usr/share/wine/nls/%s", filename);
+        FILE *f = fopen(path, "rb");
+        if (!f) return 0;
+        fseek(f, 0, SEEK_END);
+        fsz = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        if (fsz <= 0) { fclose(f); return 0; }
+        va = win32_guest_alloc(c, (uint32_t)fsz);
+        if (!va) { fclose(f); return 0; }
+        size_t nr = fread(c->mem + va, 1, (size_t)fsz, f);
+        fclose(f);
+        if (nr != (size_t)fsz) return 0;
+    }
     if (ncache < 16) {
         snprintf(cache[ncache].name, sizeof cache[ncache].name, "%s", filename);
         cache[ncache].va = va;

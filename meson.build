@@ -280,9 +280,21 @@ win32_ddraw = static_library('flatlift_win32_ddraw',
   cpp_args: ['-DFL_STATIC_LIFT'],
 )
 
+# Wine's NLS tables, compiled in: games need no Wine install (runtime/ntdll/rtl.c).
+nls_data = custom_target('nls-data',
+  input: files(
+    'third_party/wine/nls/locale.nls', 'third_party/wine/nls/sortdefault.nls',
+    'third_party/wine/nls/l_intl.nls', 'third_party/wine/nls/c_1252.nls', 'third_party/wine/nls/c_437.nls',
+    'third_party/wine/nls/normnfc.nls', 'third_party/wine/nls/normnfd.nls', 'third_party/wine/nls/normnfkc.nls',
+    'third_party/wine/nls/normnfkd.nls', 'third_party/wine/nls/normidna.nls'),
+  output: 'nls_data.c',
+  command: [python, files('runtime/ntdll/embed_nls.py'), '@OUTPUT@', '@INPUT@'],
+)
+
 # Portable C11 guest runtime + Win32/ntdll-on-Linux host library (PE32 -> Linux native)
 win32_rt = static_library('flatlift_win32_rt',
   'runtime/dispatch.c',
+  nls_data,
   'runtime/win32/core.c',
   'runtime/ntdll/mem.c',
   'runtime/win32/guest.cpp',

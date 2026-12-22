@@ -78,7 +78,7 @@ NAME="$(sed -n 's/.*fl_game_name *= *"\([^"]*\)".*/\1/p' "$PORT/config/game.c")"
 [ -n "$NAME" ] || { echo "No fl_game_name in $PORT/config/game.c" >&2; exit 1; }
 SLUG="$(printf '%s' "$NAME" | tr -c 'A-Za-z0-9_.-' '-')"
 B="$SDK/build-launcher-$SLUG"
-rm -rf "$B/assets/port" "$B/source" # copied fresh from the port
+rm -rf "$B/assets/port" # copied fresh from the port
 cmake -S "$FL/launcher" -B "$B" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$SDK/windows.cmake" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_PREFIX_PATH="$P;$SDL_DIR;$TTF_DIR" -DSDL3_DIR="$SDL_DIR/lib/cmake/SDL3" \
     -DSDL3_ttf_DIR="$TTF_DIR/lib/cmake/SDL3_ttf" -DCURL_DIR="$P/lib/cmake/CURL" \
@@ -93,7 +93,10 @@ cmake --build "$B" --target port-launcher flatlift-tools
 R="$OUT/$SLUG-windows-x86_64"
 rm -rf "$R" "$R.zip"; mkdir -p "$R/licenses"
 cp "$B/${SLUG}Launcher.exe" "$B/flatlift-tools.exe" "$B/SDL3.dll" "$B/SDL3_ttf.dll" "$R/"
-cp -r "$B/assets" "$B/source" "$R/"
+cp -r "$B/assets" "$R/"
+# source/ straight from the port, so removed overrides never linger.
+mkdir -p "$R/source"; cp "$PORT/port-build.ini" "$R/source/"
+for d in config overrides; do [ -d "$PORT/$d" ] && cp -r "$PORT/$d" "$R/source/"; done
 cp "$SDK/src/SDL3-$SDL/LICENSE.txt" "$R/licenses/SDL3.txt"
 cp "$SDK/src/SDL3_ttf-$SDL_TTF/LICENSE.txt" "$R/licenses/SDL3_ttf.txt"
 cp "$SDK/src/curl-$CURL/COPYING" "$R/licenses/curl.txt"
@@ -107,6 +110,8 @@ cat > "$R/README.txt" <<EOF
 $NAME launcher - Windows x86_64
 
 Extract the whole folder and run ${SLUG}Launcher.exe.
+If Windows says "Windows protected your PC", the launcher is just not
+code-signed: click More info, then Run anyway.
 
 1. Setup: choose your $NAME folder; its disc image is found automatically
    (Add disc if it is elsewhere).

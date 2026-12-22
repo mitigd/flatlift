@@ -106,7 +106,10 @@ cmake --build "$B" --target port-launcher
 A="$B/AppDir"
 rm -rf "$A"; mkdir -p "$A/usr/bin"
 cp "$B/$SLUG" "$A/usr/bin/"
-cp -r "$B/assets" "$B/source" "$A/usr/bin/"
+cp -r "$B/assets" "$A/usr/bin/"
+# source/ straight from the port, so removed overrides never linger.
+mkdir -p "$A/usr/bin/source"; cp "$PORT/port-build.ini" "$A/usr/bin/source/"
+for d in config overrides; do [ -d "$PORT/$d" ] && cp -r "$PORT/$d" "$A/usr/bin/source/"; done
 cat > "$A/AppRun" <<EOF
 #!/bin/sh
 # Builds go beside the .AppImage (launcher/main.cpp); children drop these variables.
