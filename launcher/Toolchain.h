@@ -15,7 +15,7 @@ struct ToolchainSpec {
     std::string compiler, cxx; // files the archive must provide; cxx is optional
     static ToolchainSpec currentHost();
     // Flatlift's prebuilt runtime for this host (tools/port/package-runtime.sh): the
-    // flatlift CLI, runtime libraries and sources, and the Wine DLLs. Empty until pinned.
+    // flatlift CLI, runtime libraries and sources, and the Wine DLLs.
     static std::optional<ToolchainSpec> runtimeForHost();
     static ToolchainSpec load(const std::filesystem::path& path);
     void validate() const;

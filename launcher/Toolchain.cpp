@@ -123,7 +123,18 @@ ToolchainSpec ToolchainSpec::currentHost() {
 #endif
 }
 std::optional<ToolchainSpec> ToolchainSpec::runtimeForHost() {
+    // Built by tools/port/package-runtime.sh from commit 98fa5c4 (release v0.1.0).
+#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
+    return ToolchainSpec{"flatlift-runtime","0.1.0","windows-x86_64",
+        "https://github.com/mitigd/flatlift/releases/download/v0.1.0/flatlift-runtime-0.1.0-windows-x86_64.zip",
+        "6ef1d83b5f503f020104448133ffa113865bddfe4d2619b3068ed053ba938dec",14498036,"build/windows/flatlift.exe",""};
+#elif defined(__linux__) && defined(__x86_64__)
+    return ToolchainSpec{"flatlift-runtime","0.1.0","linux-x86_64",
+        "https://github.com/mitigd/flatlift/releases/download/v0.1.0/flatlift-runtime-0.1.0-linux-x86_64.tar.xz",
+        "0dc7aec81969bacb578e93905bf990f6ad380e4f2e07c835f0696f254288198a",7811560,"build/linux/flatlift",""};
+#else
     return std::nullopt;
+#endif
 }
 BuildTools::BuildTools(ToolchainSpec compiler,std::optional<ToolchainSpec> runtime,fs::path home)
     :compiler_(std::make_unique<Toolchain>(std::move(compiler),home)) {
