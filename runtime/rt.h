@@ -94,6 +94,8 @@ static inline uint64_t dbits(double v) { uint64_t b; memcpy(&b, &v, 8); return b
 static inline double bitsd(uint64_t b) { double v; memcpy(&v, &b, 8); return v; }
 static inline double findef(void) { return bitsd(0xfff8000000000000ull); }
 static inline __attribute__((always_inline)) double fround(Ctx *c, double v) { return ((c->fcw >> 8) & 3) == 0 ? (double)(float)v : v; }
+static inline __attribute__((always_inline)) double fround_s(int single, double v) { return single ? (double)(float)v : v; }
+static inline __attribute__((always_inline)) uint32_t ftag_rot(uint32_t m, uint32_t top) { return ((m << top) | (m >> (8u - top))) & 0xffu; }
 
 static inline double fx1(Ctx *c, double a, double r) {
     if (r == r) return r;
@@ -201,6 +203,9 @@ static inline __attribute__((always_inline)) void fset(Ctx *c, int i, double v) 
 static inline uint32_t fstsw(Ctx *c) {
     return (c->fsw & ~0x3800u) | ((c->ftop & 7u) << 11);
 }
+static inline __attribute__((always_inline)) uint32_t fstsw_top(Ctx *c, uint32_t top) {
+    return (c->fsw & ~0x3800u) | ((top & 7u) << 11);
+}
 
 static inline __attribute__((always_inline)) void fcom(Ctx *c, double a, double b) {
     c->fsw &= ~(FC0 | FC2 | FC3);
@@ -244,20 +249,25 @@ static inline void fxam_op(Ctx *c) {
     if (sign) c->fsw |= 0x0200u;
 }
 
-static inline void fprem_op(Ctx *c, int ieee) {
-    double a = *fr(c, 0), b = *fr(c, 1);
+static inline double fprem_val(Ctx *c, double a, double b, int ieee) {
     double r = b == 0.0 ? findef() : (ieee ? remainder(a, b) : fmod(a, b));
     if (b == 0.0 || a != a || b != b) { c->fsw |= FIE; r = findef(); }
-    *fr(c, 0) = r;
     c->fsw &= ~(FC3 | FC2 | FC0);
     if (r == 0.0) c->fsw |= FC3; /* quotient low bit parity approximation */
+    return r;
+}
+
+static inline void fprem_op(Ctx *c, int ieee) {
+    *fr(c, 0) = fprem_val(c, *fr(c, 0), *fr(c, 1), ieee);
+}
+
+static inline double fscale_val(Ctx *c, double a, double b) {
+    c->fsw &= ~0x0200u; /* C1 rounded up approximation */
+    return scalbn(a, (int)b);
 }
 
 static inline void fscale_op(Ctx *c) {
-    double a = *fr(c, 0), b = *fr(c, 1);
-    double r = scalbn(a, (int)b);
-    *fr(c, 0) = r;
-    c->fsw &= ~0x0200u; /* C1 rounded up approximation */
+    *fr(c, 0) = fscale_val(c, *fr(c, 0), *fr(c, 1));
 }
 
 static inline int64_t fist(Ctx *c, double v, int bits, int trunc_mode) {

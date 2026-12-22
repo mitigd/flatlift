@@ -149,6 +149,7 @@ struct GuestOverride {
 
 struct LiftOptions {
     bool annotate = false;
+    bool x87_track = true;
     size_t chunk_lines = 60000;
     std::map<uint32_t, GuestOverride> overrides; // by guest VA (load address)
 };
@@ -158,6 +159,9 @@ struct LiftReport {
     size_t chunks = 0;
     size_t dropped_data_seeds = 0;
     size_t failed = 0;
+    size_t x87_tracked = 0;
+    size_t x87_fallback = 0;
+    std::map<std::string, size_t> x87_fallback_by_reason;
     std::map<std::string, size_t> traps_by_reason;
 };
 

@@ -15,7 +15,7 @@ static void usage() {
         "flatlift - static x86-32 -> C11 recompiler (PE32 -> native Windows and Linux x86_64)\n"
         "Usage:\n"
         "  flatlift --info <exe_or_dll>\n"
-        "  flatlift --recomp <exe> [--dll <dll> ...] -o <out_dir> [--annotate] [--overrides <dir>]\n"
+        "  flatlift --recomp <exe> [--dll <dll> ...] -o <out_dir> [--annotate] [--no-x87-track] [--overrides <dir>]\n"
         "\n"
         "  --overrides <dir>: the port's overrides/ folder, one subfolder per overridden image\n"
         "  (overrides/trespass/video/overrides.txt ...).\n");
@@ -34,6 +34,10 @@ int main(int argc, char **argv) {
     fl::LiftOptions opts;
     std::string override_dir;
 
+    if (const char *nt = std::getenv("FL_NO_X87_TRACK"); nt && nt[0] && nt[0] != '0') {
+        opts.x87_track = false;
+    }
+
     for (int i = 3; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "-o" && i + 1 < argc) {
@@ -42,6 +46,8 @@ int main(int argc, char **argv) {
             dll_paths.push_back(argv[++i]);
         } else if (a == "--annotate") {
             opts.annotate = true;
+        } else if (a == "--no-x87-track") {
+            opts.x87_track = false;
         } else if (a == "--overrides" && i + 1 < argc) {
             override_dir = argv[++i];
         } else {
@@ -134,6 +140,13 @@ int main(int argc, char **argv) {
         }
         std::printf("flatlift: lifted %zu functions in %zu chunk(s) (dropped %zu false data seeds, failed %zu) -> %s\n",
                     rep.functions, rep.chunks, rep.dropped_data_seeds, rep.failed, out_dir.c_str());
+        if (rep.x87_tracked || rep.x87_fallback) {
+            std::printf("flatlift: x87 stack tracking: %zu tracked, %zu fallback\n",
+                        rep.x87_tracked, rep.x87_fallback);
+            for (const auto &[reason, count] : rep.x87_fallback_by_reason) {
+                std::printf("    %4zu  %s\n", count, reason.c_str());
+            }
+        }
         // Imports that stay on the host (from a DLL that is not lifted) but that neither
         // the runtime nor the port implements: each halts the game if it is ever called.
         {

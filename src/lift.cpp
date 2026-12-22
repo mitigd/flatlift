@@ -1,4 +1,5 @@
 #include "image.hpp"
+#include "x87_track.hpp"
 #include <algorithm>
 #include <capstone/capstone.h>
 #include <cctype>
@@ -250,6 +251,60 @@ struct FuncEmitter {
     std::set<uint32_t> resume_cases;
     bool need_resume = false;
     bool need_loop_checkpoint = false;
+    const X87FuncPlan *x87_plan = nullptr;
+
+    bool x87_active() const {
+        return x87_plan && x87_plan->tracked && x87_plan->depth_at.count(cur_addr);
+    }
+
+    static std::string fslot(int d, int i) {
+        return "f" + std::to_string((i - d) & 7);
+    }
+
+    static std::string fpush_slot(int d) {
+        return "f" + std::to_string((-(d + 1)) & 7);
+    }
+
+    std::string x87_sync(int d, uint8_t dirty) const {
+        if (!x87_plan || !x87_plan->tracked) return "";
+        std::string s;
+        for (int k = 0; k < 8; ++k) {
+            if (dirty & (1u << k)) {
+                if (k == 0) s += "c->st[rn_ftop0]=f0; ";
+                else s += "c->st[(rn_ftop0+" + std::to_string(k) + "u)&7u]=f" + std::to_string(k) + "; ";
+            }
+        }
+        if (d != 0 || x87_plan->has_calls) {
+            unsigned off = static_cast<unsigned>((-d) & 7);
+            if (off == 0) s += "c->ftop=rn_ftop0; ";
+            else s += "c->ftop=(rn_ftop0+" + std::to_string(off) + "u)&7u; ";
+        }
+        uint32_t set_m = 0, clr_m = 0;
+        for (int L = 1; L <= d; ++L) set_m |= 1u << ((-L) & 7);
+        int clr_hi = x87_plan->has_calls ? x87_plan->max_sync_depth : 0;
+        for (int L = d + 1; L <= clr_hi; ++L) clr_m |= 1u << ((-L) & 7);
+        if (set_m && clr_m) {
+            s += "c->ftag=(c->ftag&~ftag_rot(" + hex32(clr_m) + ",rn_ftop0))|ftag_rot(" + hex32(set_m) + ",rn_ftop0); ";
+        } else if (set_m) {
+            s += "c->ftag|=ftag_rot(" + hex32(set_m) + ",rn_ftop0); ";
+        } else if (clr_m) {
+            s += "c->ftag&=~ftag_rot(" + hex32(clr_m) + ",rn_ftop0); ";
+        }
+        return s;
+    }
+
+    std::string x87_reload(uint8_t live, bool reload_fcw) const {
+        if (!x87_plan || !x87_plan->tracked) return "";
+        std::string s;
+        if (reload_fcw) s += "rn_fsingle=((c->fcw>>8)&3)==0; ";
+        for (int k = 0; k < 8; ++k) {
+            if (live & (1u << k)) {
+                if (k == 0) s += "f0=c->st[rn_ftop0]; ";
+                else s += "f" + std::to_string(k) + "=c->st[(rn_ftop0+" + std::to_string(k) + "u)&7u]; ";
+            }
+        }
+        return s;
+    }
 
     bool is_real_func(uint32_t a) const {
         auto it = ana.funcs.find(a);
@@ -344,18 +399,26 @@ struct FuncEmitter {
         throw Unsupported("operand");
     }
 
-    std::string tail_call(uint32_t target, bool direct) {
+    std::string tail_call(uint32_t target, bool direct, bool use_dispatch_sync = false) {
         need_resume = true;
+        std::string sync;
+        if (x87_plan && x87_plan->tracked) {
+            if (use_dispatch_sync && x87_plan->has_dispatch_depth) {
+                sync = x87_sync(x87_plan->dispatch_depth, x87_plan->dispatch_dirty);
+            } else if (x87_plan->depth_at.count(cur_addr)) {
+                sync = x87_sync(x87_plan->depth_at.at(cur_addr), x87_plan->dirty_at.at(cur_addr));
+            }
+        }
         std::string call = direct ? ("f_" + hexraw(target) + "(c);") : ("rn_call(c," + hex32(target) + ");");
-        return "{ " + save_ctx() + call + " if (c->jump_target && !c->halt) { " + load_ctx() + "goto resume; } return; }";
+        return "{ " + sync + save_ctx() + call + " if (c->jump_target && !c->halt) { " + load_ctx() + "goto resume; } return; }";
     }
 
-    std::string jump_to(uint32_t t, const char *cond = nullptr) {
+    std::string jump_to(uint32_t t, const char *cond = nullptr, bool from_dispatch = false) {
         std::string s;
         // An overridden entry is reached only through its routed f_ (never by a goto from code it shares).
         if (labels.count(t) && (t == entry || !opts.overrides.count(t))) {
             s = "goto L" + hexraw(t) + ";";
-            if (t <= cur_addr) {
+            if (!from_dispatch && t <= cur_addr) {
                 // Guest polling loops observe writes by other threads. A
                 // periodic external checkpoint also prevents the C compiler
                 // from caching their memory loads indefinitely. The checkpoint
@@ -367,21 +430,192 @@ struct FuncEmitter {
                     "rn_thread_checkpoint(c); " + load_regs() + "if (c->halt) return; } " + s + " }";
             }
         }
-        else if (lifted_set.count(t)) s = tail_call(t, true);
-        else s = tail_call(t, false);
+        else if (lifted_set.count(t)) s = tail_call(t, true, from_dispatch);
+        else s = tail_call(t, false, from_dispatch);
         return cond ? (std::string("if (") + cond + ") " + s) : s;
     }
 
     void emit_call(const std::string &target_expr, uint32_t direct, uint32_t next_ip) {
         resume_cases.insert(next_ip);
         need_resume = true;
-        out.push_back("CHK(esp-4,4," + hex32(cur_addr) + "); esp-=4; mst(rn_m,esp," + hex32(next_ip) + ",4); " + save_ctx());
+        std::string sync = x87_active()
+            ? x87_sync(x87_plan->depth_at.at(cur_addr), x87_plan->dirty_at.at(cur_addr))
+            : "";
+        out.push_back("CHK(esp-4,4," + hex32(cur_addr) + "); esp-=4; mst(rn_m,esp," + hex32(next_ip) + ",4); " + sync + save_ctx());
         if (direct) out.push_back("f_" + hexraw(direct) + "(c);");
         else out.push_back("rn_call(c," + target_expr + ");");
-        out.push_back(load_ctx() + "if (c->halt) return; if (c->jump_target) goto resume; if (c->ret!=" + hex32(next_ip) + ") TRAP(" + hex32(cur_addr) + ",\"return address changed\");");
+        std::string reload;
+        if (x87_active()) {
+            if (x87_plan->rebased_calls.count(cur_addr)) reload += "rn_ftop0=c->ftop; ";
+            auto lit = x87_plan->live_in.find(next_ip);
+            reload += x87_reload(lit != x87_plan->live_in.end() ? lit->second : 0, true);
+        }
+        out.push_back(load_ctx() + "if (c->halt) return; if (c->jump_target) goto resume; if (c->ret!=" + hex32(next_ip) + ") TRAP(" + hex32(cur_addr) + ",\"return address changed\"); " + reload);
+    }
+
+    void emit_x87_tracked(const cs_insn *i, int d) {
+        const cs_x86 &x = i->detail->x86;
+        uint8_t op = x.opcode[0];
+        uint8_t modrm = x.modrm;
+        {
+            const uint8_t raw[2] = {op, modrm};
+            uint8_t canon[2];
+            if (x87_alias_canonical(raw, 2, canon)) { op = canon[0]; modrm = canon[1]; }
+        }
+        uint8_t mod = modrm >> 6, reg = (modrm >> 3) & 7, rm = modrm & 7;
+        std::string at = hex32(cur_addr);
+        std::string s0 = fslot(d, 0);
+        std::string s1 = fslot(d, 1);
+        std::string sp = fpush_slot(d);
+        auto rnd = [](const std::string &ex) { return "fround_s(rn_fsingle," + ex + ")"; };
+        auto top_expr = [&]() {
+            unsigned off = static_cast<unsigned>((-d) & 7);
+            return off == 0 ? std::string("rn_ftop0") : ("(rn_ftop0+" + std::to_string(off) + "u)&7u");
+        };
+
+        auto emit_ar = [&](const std::string &v) -> std::string {
+            switch (reg) {
+                case 0: return s0 + "=" + rnd("FADD(" + s0 + "," + v + ")") + ";";
+                case 1: return s0 + "=" + rnd("FMUL(" + s0 + "," + v + ")") + ";";
+                case 2: case 3: return "fcom(c," + s0 + "," + v + ");";
+                case 4: return s0 + "=" + rnd("FSUB(" + s0 + "," + v + ")") + ";";
+                case 5: return s0 + "=" + rnd("FSUB(" + v + "," + s0 + ")") + ";";
+                case 6: return s0 + "=" + rnd("FDIV(" + s0 + "," + v + ")") + ";";
+                case 7: return s0 + "=" + rnd("FDIV(" + v + "," + s0 + ")") + ";";
+                default: throw Unsupported(i->mnemonic);
+            }
+        };
+
+        if (mod != 3) {
+            const x86_op_mem *mem = nullptr;
+            for (uint8_t k = 0; k < x.op_count; ++k) {
+                if (x.operands[k].type == X86_OP_MEM) { mem = &x.operands[k].mem; break; }
+            }
+            if (!mem) throw Unsupported(i->mnemonic);
+            out.push_back("ea=" + ea_expr(*mem) + ";");
+            auto ck = [&](int n) { return "CHK(ea," + std::to_string(n) + "," + at + ");"; };
+            if (op == 0xd8 || op == 0xdc) {
+                int n = (op == 0xd8) ? 4 : 8;
+                out.push_back(ck(n) + " { double v=" + (n == 4 ? "mldfx" : "mlddx") + "(rn_m,ea); " + emit_ar("v") + " }");
+                return;
+            }
+            if (op == 0xda || op == 0xde) {
+                int n = (op == 0xda) ? 4 : 2;
+                out.push_back(ck(n) + " { double v=(int" + std::to_string(8 * n) + "_t)mld(rn_m,ea," + std::to_string(n) + "); " + emit_ar("v") + " }");
+                return;
+            }
+            if (op == 0xd9) {
+                if (reg == 0) { out.push_back(ck(4) + " " + sp + "=mldfx(rn_m,ea);"); return; }
+                if (reg == 2 || reg == 3) { out.push_back(ck(4) + " mstf(rn_m,ea,fst32(c," + s0 + "));"); return; }
+                if (reg == 5) { out.push_back(ck(2) + " c->fcw=mld(rn_m,ea,2); rn_fsingle=((c->fcw>>8)&3)==0;"); return; }
+                if (reg == 7) { out.push_back(ck(2) + " mst(rn_m,ea,c->fcw,2);"); return; }
+            } else if (op == 0xdb) {
+                if (reg == 0) { out.push_back(ck(4) + " " + sp + "=(int32_t)mld(rn_m,ea,4);"); return; }
+                if (reg == 1) { out.push_back(ck(4) + " mst(rn_m,ea,(uint32_t)fist(c," + s0 + ",32,1),4);"); return; }
+                if (reg == 2 || reg == 3) { out.push_back(ck(4) + " mst(rn_m,ea,(uint32_t)fist(c," + s0 + ",32,0),4);"); return; }
+                if (reg == 5) { out.push_back(ck(10) + " " + sp + "=mldext(rn_m,ea);"); return; }
+                if (reg == 7) { out.push_back(ck(10) + " mstext(rn_m,ea," + s0 + ");"); return; }
+            } else if (op == 0xdd) {
+                if (reg == 0) { out.push_back(ck(8) + " " + sp + "=mlddx(rn_m,ea);"); return; }
+                if (reg == 1) { out.push_back(ck(8) + " mst64(rn_m,ea,(uint64_t)fist(c," + s0 + ",64,1));"); return; }
+                if (reg == 2 || reg == 3) { out.push_back(ck(8) + " mstd(rn_m,ea," + s0 + ");"); return; }
+                if (reg == 7) { out.push_back(ck(2) + " mst(rn_m,ea,fstsw_top(c," + top_expr() + "),2);"); return; }
+            } else if (op == 0xdf) {
+                if (reg == 0) { out.push_back(ck(2) + " " + sp + "=(int16_t)mld(rn_m,ea,2);"); return; }
+                if (reg == 2 || reg == 3) { out.push_back(ck(2) + " mst(rn_m,ea,(uint32_t)fist(c," + s0 + ",16,0),2);"); return; }
+                if (reg == 5) { out.push_back(ck(8) + " " + sp + "=(double)(int64_t)mld64(rn_m,ea);"); return; }
+                if (reg == 7) { out.push_back(ck(8) + " mst64(rn_m,ea,(uint64_t)fist(c," + s0 + ",64,0));"); return; }
+            }
+            throw Unsupported(i->mnemonic);
+        }
+
+        std::string sk = fslot(d, rm);
+        if (op == 0xd8) {
+            out.push_back(emit_ar(sk));
+            return;
+        }
+        if (op == 0xdc || op == 0xde) {
+            if (op == 0xde && reg == 3 && rm == 1) {
+                out.push_back("fcom(c," + s0 + "," + s1 + ");");
+                return;
+            }
+            std::string ex;
+            if (reg == 0) ex = "FADD(" + sk + "," + s0 + ")";
+            else if (reg == 1) ex = "FMUL(" + sk + "," + s0 + ")";
+            else if (reg == 4) ex = "FSUB(" + s0 + "," + sk + ")";
+            else if (reg == 5) ex = "FSUB(" + sk + "," + s0 + ")";
+            else if (reg == 6) ex = "FDIV(" + s0 + "," + sk + ")";
+            else if (reg == 7) ex = "FDIV(" + sk + "," + s0 + ")";
+            else throw Unsupported(i->mnemonic);
+            if (op == 0xde && rm == 0) out.push_back("(void)(" + ex + ");");
+            else out.push_back(sk + "=" + rnd(ex) + ";");
+            return;
+        }
+        if (op == 0xd9) {
+            if (reg == 0) { out.push_back(sp + "=" + sk + ";"); return; }
+            if (reg == 1) { if (rm != 0) out.push_back("{ double v=" + s0 + "; " + s0 + "=" + sk + "; " + sk + "=v; }"); return; }
+            switch (modrm) {
+                case 0xd0: return; // fnop
+                case 0xe0: out.push_back(s0 + "=-" + s0 + ";"); return;
+                case 0xe1: out.push_back(s0 + "=fabs(" + s0 + ");"); return;
+                case 0xe4: out.push_back("fcom(c," + s0 + ",0.0);"); return;
+                case 0xe8: out.push_back(sp + "=1.0;"); return;
+                case 0xe9: out.push_back(sp + "=3.32192809488736234787;"); return;
+                case 0xea: out.push_back(sp + "=1.44269504088896340736;"); return;
+                case 0xeb: out.push_back(sp + "=3.14159265358979323846;"); return;
+                case 0xec: out.push_back(sp + "=0.30102999566398119521;"); return;
+                case 0xed: out.push_back(sp + "=0.69314718055994530942;"); return;
+                case 0xee: out.push_back(sp + "=0.0;"); return;
+                case 0xf5: out.push_back(s0 + "=fprem_val(c," + s0 + "," + s1 + ",1);"); return;
+                case 0xf8: out.push_back(s0 + "=fprem_val(c," + s0 + "," + s1 + ",0);"); return;
+                case 0xfd: out.push_back(s0 + "=fscale_val(c," + s0 + "," + s1 + ");"); return;
+                case 0xf0: out.push_back(s0 + "=" + rnd("fx1(c," + s0 + ",exp2(" + s0 + ")-1.0)") + ";"); return;
+                case 0xf1: out.push_back(s1 + "=" + rnd("fx2(c," + s0 + "," + s1 + "," + s1 + "*log2(" + s0 + "))") + ";"); return;
+                case 0xf2: out.push_back(s0 + "=" + rnd("fx1(c," + s0 + ",tan(" + s0 + "))") + "; " + sp + "=1.0; c->fsw&=~FC2;"); return;
+                case 0xf3: out.push_back(s1 + "=" + rnd("fx2(c," + s1 + "," + s0 + ",atan2(" + s1 + "," + s0 + "))") + ";"); return;
+                case 0xf9: out.push_back(s1 + "=" + rnd("fx2(c," + s0 + "," + s1 + "," + s1 + "*log2(" + s0 + "+1.0))") + ";"); return;
+                case 0xfa: out.push_back(s0 + "=" + rnd("fx1(c," + s0 + ",FSQRT(" + s0 + "))") + ";"); return;
+                case 0xfb: out.push_back("{ double v=" + s0 + "; " + s0 + "=" + rnd("fx1(c,v,sin(v))") + "; " + sp + "=fx1(c,v,cos(v)); c->fsw&=~FC2; }"); return;
+                case 0xfc: out.push_back(s0 + "=" + rnd("fx1(c," + s0 + ",frnd(c," + s0 + "))") + ";"); return;
+                case 0xfe: out.push_back(s0 + "=" + rnd("fx1(c," + s0 + ",sin(" + s0 + "))") + "; c->fsw&=~FC2;"); return;
+                case 0xff: out.push_back(s0 + "=" + rnd("fx1(c," + s0 + ",cos(" + s0 + "))") + "; c->fsw&=~FC2;"); return;
+                default: break;
+            }
+        }
+        if (op == 0xdd) {
+            if (reg == 2 || reg == 3) { if (rm != 0) out.push_back(sk + "=" + s0 + ";"); return; }
+            if (reg == 4 || reg == 5) { out.push_back("fucom(c," + s0 + "," + sk + ");"); return; }
+        }
+        if (op == 0xda && modrm == 0xe9) { out.push_back("fucom(c," + s0 + "," + s1 + ");"); return; }
+        if ((op == 0xda || op == 0xdb) && mod >= 3) {
+            std::string cond;
+            if (op == 0xda) {
+                switch (reg) { case 0: cond = "cf"; break; case 1: cond = "zf"; break; case 2: cond = "(cf||zf)"; break; case 3: cond = "pf"; break; default: break; }
+            } else {
+                switch (reg) { case 0: cond = "!cf"; break; case 1: cond = "!zf"; break; case 2: cond = "(!cf&&!zf)"; break; case 3: cond = "!pf"; break; default: break; }
+            }
+            if (!cond.empty()) { out.push_back("if (" + cond + ") " + s0 + "=" + sk + ";"); return; }
+        }
+        if (op == 0xdb && modrm == 0xe2) {
+            out.push_back("c->fsw&=~0x80ffu;");
+            return;
+        }
+        if ((op == 0xdb || op == 0xdf) && (reg == 5 || reg == 6)) {
+            out.push_back("{ double a=" + s0 + ", v=" + sk + "; if (a!=a||v!=v) zf=pf=cf=1; else { zf=a==v; cf=a<v; pf=0; } of=sf=0; }");
+            return;
+        }
+        if (op == 0xdf && modrm == 0xe0) {
+            out.push_back("eax=(eax&0xffff0000u)|fstsw_top(c," + top_expr() + ");");
+            return;
+        }
+        throw Unsupported(i->mnemonic);
     }
 
     void emit_x87(const cs_insn *i) {
+        if (x87_active()) {
+            emit_x87_tracked(i, x87_plan->depth_at.at(cur_addr));
+            return;
+        }
         const cs_x86 &x = i->detail->x86;
         uint8_t op = x.opcode[0];
         uint8_t modrm = x.modrm;
@@ -933,7 +1167,8 @@ struct FuncEmitter {
                     if (int r = pop_ret_stub_reg(img, t); r >= 0) {
                         // call {pop r32; ret}: r32 = return address, then the stub's ret returns from us.
                         static const char *regs[8] = {"eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"};
-                        out.push_back(std::string(regs[r]) + "=" + hex32(next_ip) + "; CHK(esp,4," + at + "); c->ret=mld(rn_m,esp,4); esp+=4; goto done;");
+                        std::string sync = x87_active() ? x87_sync(x87_plan->depth_at.at(cur_addr), x87_plan->dirty_at.at(cur_addr)) : "";
+                        out.push_back(std::string(regs[r]) + "=" + hex32(next_ip) + "; CHK(esp,4," + at + "); c->ret=mld(rn_m,esp,4); esp+=4; " + sync + "goto done;");
                         return;
                     }
                     emit_call(hex32(t), lifted_set.count(t) ? t : 0, next_ip);
@@ -946,7 +1181,8 @@ struct FuncEmitter {
             }
             case X86_INS_RET: {
                 uint32_t popn = (x.op_count && x.operands[0].type == X86_OP_IMM) ? static_cast<uint32_t>(x.operands[0].imm) : 0;
-                out.push_back("CHK(esp,4," + at + "); c->ret=mld(rn_m,esp,4); esp+=4+" + std::to_string(popn) + "; goto done;");
+                std::string sync = x87_active() ? x87_sync(x87_plan->depth_at.at(cur_addr), x87_plan->dirty_at.at(cur_addr)) : "";
+                out.push_back("CHK(esp,4," + at + "); c->ret=mld(rn_m,esp,4); esp+=4+" + std::to_string(popn) + "; " + sync + "goto done;");
                 return;
             }
             case X86_INS_JMP: {
@@ -957,7 +1193,8 @@ struct FuncEmitter {
                 if (cur_addr >= 6 && img.in_image(cur_addr - 6, sizeof longjmp_tail) &&
                     !std::memcmp(img.ptr(cur_addr - 6), longjmp_tail, sizeof longjmp_tail)) {
                     std::string target = read_op(x.operands[0]);
-                    out.push_back("c->jump_target=" + target + "; goto done;");
+                    std::string sync = x87_active() ? x87_sync(x87_plan->depth_at.at(cur_addr), x87_plan->dirty_at.at(cur_addr)) : "";
+                    out.push_back("c->jump_target=" + target + "; " + sync + "goto done;");
                     return;
                 }
                 if (x.operands[0].type == X86_OP_IMM) {
@@ -1024,10 +1261,83 @@ struct FuncEmitter {
     }
 };
 
-} // namespace
+void discover_body(const Image &img, const Analysis &ana,
+                   const std::vector<uint32_t> &real_entries,
+                   csh handle, uint32_t entry,
+                   std::map<uint32_t, cs_insn *> &body,
+                   std::set<uint32_t> &bad,
+                   std::set<uint32_t> &local_cases) {
+    std::vector<uint32_t> todo = {entry};
+    while (!todo.empty()) {
+        uint32_t pc = todo.back();
+        todo.pop_back();
+        while (img.in_code(pc) && !body.count(pc) && !bad.count(pc)) {
+            cs_insn *ins = nullptr;
+            size_t cnt = cs_disasm(handle, img.ptr(pc), std::min<size_t>(16, img.end - pc), pc, 1, &ins);
+            uint8_t alias[2];
+            if ((cnt == 0 || !ins) && x87_alias_canonical(img.ptr(pc), std::min<size_t>(16, img.end - pc), alias))
+                cnt = cs_disasm(handle, alias, 2, pc, 1, &ins);
+            if (cnt == 0 || !ins) {
+                bad.insert(pc);
+                break;
+            }
+            body[pc] = ins;
+            const cs_x86 &x = ins->detail->x86;
+            if (cs_insn_group(handle, ins, CS_GRP_RET) ||
+                ins->id == X86_INS_HLT || ins->id == X86_INS_INT3 || ins->id == X86_INS_UD2) {
+                break;
+            }
+            if (ins->id == X86_INS_CALL && x.op_count == 1 && x.operands[0].type == X86_OP_IMM &&
+                pop_ret_stub_reg(img, static_cast<uint32_t>(x.operands[0].imm)) >= 0) {
+                break;
+            }
+            if (cs_insn_group(handle, ins, CS_GRP_JUMP) ||
+                ins->id == X86_INS_LOOP || ins->id == X86_INS_LOOPE ||
+                ins->id == X86_INS_LOOPNE || ins->id == X86_INS_JECXZ ||
+                ins->id == X86_INS_JCXZ) {
+                if (x.op_count == 1 && x.operands[0].type == X86_OP_IMM) {
+                    uint32_t t = static_cast<uint32_t>(x.operands[0].imm);
+                    auto it = ana.funcs.find(t);
+                    bool tail = (t != entry) && (it != ana.funcs.end() && it->second != SeedKind::Data);
+                    if (!tail) todo.push_back(t);
+                    if (ins->id == X86_INS_JMP) break;
+                } else {
+                    bool is_iat = (x.op_count == 1 && x.operands[0].type == X86_OP_MEM &&
+                                   x.operands[0].mem.base == X86_REG_INVALID &&
+                                   x.operands[0].mem.index == X86_REG_INVALID &&
+                                   img.import_slots.count(static_cast<uint32_t>(x.operands[0].mem.disp)));
+                    if (is_iat) break;
+                    auto jt = ana.jump_tables.find(pc);
+                    if (jt != ana.jump_tables.end()) {
+                        for (uint32_t t : jt->second) {
+                            local_cases.insert(t);
+                            auto it = ana.funcs.find(t);
+                            bool tail = (t != entry) && (it != ana.funcs.end() && it->second != SeedKind::Data);
+                            if (!tail) todo.push_back(t);
+                        }
+                    }
+                    // Also include aligned addr_taken pointers between this entry and next real function.
+                    auto nxt_it = std::upper_bound(real_entries.begin(), real_entries.end(), entry);
+                    uint32_t nxt = (nxt_it != real_entries.end()) ? *nxt_it : img.end;
+                    for (auto it = img.addr_taken_aligned.upper_bound(entry);
+                         it != img.addr_taken_aligned.end() && *it < nxt; ++it) {
+                        auto fit = ana.funcs.find(*it);
+                        if (fit == ana.funcs.end() || fit->second == SeedKind::Data) {
+                            local_cases.insert(*it);
+                            todo.push_back(*it);
+                        }
+                    }
+                    break;
+                }
+            }
+            pc += ins->size;
+        }
+    }
+}
 
-LiftReport lift_image(const Image &img, const Analysis &ana,
-                      const std::string &out_dir, const LiftOptions &opts) {
+LiftReport lift_image_impl(const Image &img, const Analysis &ana,
+                           const std::string &out_dir, const LiftOptions &opts,
+                           std::unordered_map<uint32_t, int> &fn_net_depth) {
     std::filesystem::create_directories(out_dir);
 
     csh handle{};
@@ -1042,12 +1352,30 @@ LiftReport lift_image(const Image &img, const Analysis &ana,
         if (k != SeedKind::Data) real_entries.push_back(a);
     }
 
+    // Pass 1: build compact CFGs for x87 stack-depth analysis across the image.
+    std::unordered_map<uint32_t, X87FuncPlan> x87_plans;
+    if (opts.x87_track) {
+        std::vector<X87FuncCFG> cfgs;
+        cfgs.reserve(ana.funcs.size());
+        for (const auto &[entry, _] : ana.funcs) {
+            std::map<uint32_t, cs_insn *> body;
+            std::set<uint32_t> bad, local_cases;
+            discover_body(img, ana, real_entries, handle, entry, body, bad, local_cases);
+            cfgs.push_back(build_x87_cfg(img, ana, opts, handle, entry, body, bad, local_cases));
+            for (auto &[__, ins] : body) cs_free(ins, 1);
+        }
+        analyze_x87_image(img, cfgs, fn_net_depth, x87_plans);
+    }
+
     struct LiftedFn {
         uint32_t entry;
         SeedKind kind;
         std::string code;
         std::vector<std::pair<uint32_t, uint16_t>> cover;
         std::vector<std::string> traps;
+        bool x87_has = false;
+        bool x87_tracked = false;
+        std::string x87_fallback_reason;
     };
 
     std::vector<LiftedFn> results;
@@ -1055,79 +1383,16 @@ LiftReport lift_image(const Image &img, const Analysis &ana,
     LiftReport rep;
 
     for (const auto &[entry, kind] : ana.funcs) {
-        // Discover local body of `entry` via recursive descent.
         std::map<uint32_t, cs_insn *> body;
-        std::set<uint32_t> bad;
-        std::vector<uint32_t> todo = {entry};
-        std::set<uint32_t> local_cases;
+        std::set<uint32_t> bad, local_cases;
+        discover_body(img, ana, real_entries, handle, entry, body, bad, local_cases);
 
-        while (!todo.empty()) {
-            uint32_t pc = todo.back();
-            todo.pop_back();
-            while (img.in_code(pc) && !body.count(pc) && !bad.count(pc)) {
-                cs_insn *ins = nullptr;
-                size_t cnt = cs_disasm(handle, img.ptr(pc), std::min<size_t>(16, img.end - pc), pc, 1, &ins);
-                uint8_t alias[2];
-                if ((cnt == 0 || !ins) && x87_alias_canonical(img.ptr(pc), std::min<size_t>(16, img.end - pc), alias))
-                    cnt = cs_disasm(handle, alias, 2, pc, 1, &ins);
-                if (cnt == 0 || !ins) {
-                    bad.insert(pc);
-                    break;
-                }
-                body[pc] = ins;
-                const cs_x86 &x = ins->detail->x86;
-                if (cs_insn_group(handle, ins, CS_GRP_RET) ||
-                    ins->id == X86_INS_HLT || ins->id == X86_INS_INT3 || ins->id == X86_INS_UD2) {
-                    break;
-                }
-                if (ins->id == X86_INS_CALL && x.op_count == 1 && x.operands[0].type == X86_OP_IMM &&
-                    pop_ret_stub_reg(img, static_cast<uint32_t>(x.operands[0].imm)) >= 0) {
-                    break;
-                }
-                if (cs_insn_group(handle, ins, CS_GRP_JUMP) ||
-                    ins->id == X86_INS_LOOP || ins->id == X86_INS_LOOPE ||
-                    ins->id == X86_INS_LOOPNE || ins->id == X86_INS_JECXZ ||
-                    ins->id == X86_INS_JCXZ) {
-                    if (x.op_count == 1 && x.operands[0].type == X86_OP_IMM) {
-                        uint32_t t = static_cast<uint32_t>(x.operands[0].imm);
-                        auto it = ana.funcs.find(t);
-                        bool tail = (t != entry) && (it != ana.funcs.end() && it->second != SeedKind::Data);
-                        if (!tail) todo.push_back(t);
-                        if (ins->id == X86_INS_JMP) break;
-                    } else {
-                        bool is_iat = (x.op_count == 1 && x.operands[0].type == X86_OP_MEM &&
-                                       x.operands[0].mem.base == X86_REG_INVALID &&
-                                       x.operands[0].mem.index == X86_REG_INVALID &&
-                                       img.import_slots.count(static_cast<uint32_t>(x.operands[0].mem.disp)));
-                        if (is_iat) break;
-                        auto jt = ana.jump_tables.find(pc);
-                        if (jt != ana.jump_tables.end()) {
-                            for (uint32_t t : jt->second) {
-                                local_cases.insert(t);
-                                auto it = ana.funcs.find(t);
-                                bool tail = (t != entry) && (it != ana.funcs.end() && it->second != SeedKind::Data);
-                                if (!tail) todo.push_back(t);
-                            }
-                        }
-                        // Also include aligned addr_taken pointers between this entry and next real function.
-                        auto nxt_it = std::upper_bound(real_entries.begin(), real_entries.end(), entry);
-                        uint32_t nxt = (nxt_it != real_entries.end()) ? *nxt_it : img.end;
-                        for (auto it = img.addr_taken_aligned.upper_bound(entry);
-                             it != img.addr_taken_aligned.end() && *it < nxt; ++it) {
-                            auto fit = ana.funcs.find(*it);
-                            if (fit == ana.funcs.end() || fit->second == SeedKind::Data) {
-                                local_cases.insert(*it);
-                                todo.push_back(*it);
-                            }
-                        }
-                        break;
-                    }
-                }
-                pc += ins->size;
-            }
+        const X87FuncPlan *plan = nullptr;
+        if (auto pit = x87_plans.find(entry); pit != x87_plans.end()) {
+            plan = &pit->second;
         }
 
-        FuncEmitter em{img, ana, lifted_set, opts, handle, entry, entry, {}, {}, {}, {}, false, nullptr, {}, false, false};
+        FuncEmitter em{img, ana, lifted_set, opts, handle, entry, entry, {}, {}, {}, {}, false, nullptr, {}, false, false, plan};
         for (const auto &[a, _] : body) em.labels.insert(a);
         for (uint32_t a : bad) em.labels.insert(a);
         for (uint32_t t : local_cases) {
@@ -1172,17 +1437,32 @@ LiftReport lift_image(const Image &img, const Analysis &ana,
         if (em.need_dispatch) {
             std::string sw = "dispatch: switch (t1) { ";
             for (uint32_t t : em.all_cases) {
-                sw += "case " + hex32(t) + ": " + em.jump_to(t) + " ";
+                sw += "case " + hex32(t) + ": " + em.jump_to(t, nullptr, true) + " ";
             }
-            sw += "} { " + save_ctx() + "rn_call(c,t1); if (c->jump_target && !c->halt) { " + load_ctx() + "goto resume; } return; }";
+            std::string dsync;
+            if (plan && plan->tracked && plan->has_dispatch_depth) {
+                dsync = em.x87_sync(plan->dispatch_depth, plan->dispatch_dirty);
+            }
+            sw += "} { " + dsync + save_ctx() + "rn_call(c,t1); if (c->jump_target && !c->halt) { " + load_ctx() + "goto resume; } return; }";
             em.need_resume = true;
             em.out.push_back(sw);
         }
         if (em.need_resume) {
             std::string sw = "resume: if (esp < rn_entry_esp) switch (c->jump_target) { ";
             for (uint32_t t : em.resume_cases) {
-                if (em.labels.count(t))
-                    sw += "case " + hex32(t) + ": c->jump_target=0; goto L" + hexraw(t) + "; ";
+                if (em.labels.count(t)) {
+                    std::string xreload;
+                    if (plan && plan->tracked && plan->depth_at.count(t)) {
+                        int dr = plan->depth_at.at(t);
+                        unsigned off = static_cast<unsigned>(dr & 7);
+                        xreload = off == 0
+                            ? "rn_ftop0=c->ftop; "
+                            : ("rn_ftop0=(c->ftop+" + std::to_string(off) + "u)&7u; ");
+                        auto lit = plan->live_in.find(t);
+                        xreload += em.x87_reload(lit != plan->live_in.end() ? lit->second : 0, true);
+                    }
+                    sw += "case " + hex32(t) + ": c->jump_target=0; " + xreload + "goto L" + hexraw(t) + "; ";
+                }
             }
             sw += "} return;";
             em.out.push_back(sw);
@@ -1209,6 +1489,25 @@ LiftReport lift_image(const Image &img, const Analysis &ana,
         fn << "  (void)ea;(void)t1;(void)t2;(void)res;(void)n;(void)k;(void)u;(void)w;\n";
         if (em.need_resume) fn << "  const uint32_t rn_entry_esp=esp;\n";
         if (em.need_loop_checkpoint) fn << "  uint32_t rn_loop_ticks=0;\n";
+        if (plan && plan->tracked) {
+            fn << "  uint32_t rn_ftop0=c->ftop; int rn_fsingle=((c->fcw>>8)&3)==0; (void)rn_ftop0; (void)rn_fsingle;\n";
+            if (plan->used_slots) {
+                fn << "  double ";
+                bool first = true;
+                for (int k = 0; k < 8; ++k) {
+                    if (plan->used_slots & (1u << k)) {
+                        if (!first) fn << ", ";
+                        fn << "f" << k << "=0.0";
+                        first = false;
+                    }
+                }
+                fn << ";\n";
+            }
+            auto lit = plan->live_in.find(entry);
+            if (lit != plan->live_in.end() && lit->second) {
+                fn << "  " << em.x87_reload(lit->second, false) << "\n";
+            }
+        }
         fn << "  goto L" << hexraw(entry) << ";\n";
         for (const auto &line : em.out) fn << "  " << line << "\n";
         fn << "done: " << save_ctx() << "return;\n";
@@ -1217,7 +1516,10 @@ LiftReport lift_image(const Image &img, const Analysis &ana,
         // computation in the function alive.
         fn << "trap: c->halt=1; " << save_regs() << "return;\n}\n\n";
 
-        LiftedFn lf{entry, kind, fn.str(), {}, std::move(em.traps)};
+        LiftedFn lf{entry, kind, fn.str(), {}, std::move(em.traps),
+                    plan != nullptr && plan->has_x87,
+                    plan != nullptr && plan->tracked,
+                    plan ? plan->fallback_reason : ""};
         if (kind != SeedKind::Data) {
             for (const auto &[a, ins] : body) {
                 lf.cover.push_back({a, ins->size});
@@ -1253,6 +1555,13 @@ LiftReport lift_image(const Image &img, const Analysis &ana,
         chunk_text.back() += r.code;
         cur_lines += static_cast<size_t>(std::count(r.code.begin(), r.code.end(), '\n'));
         for (const auto &t : r.traps) rep.traps_by_reason[t]++;
+        if (r.x87_has) {
+            if (r.x87_tracked) rep.x87_tracked++;
+            else {
+                rep.x87_fallback++;
+                rep.x87_fallback_by_reason[r.x87_fallback_reason]++;
+            }
+        }
     }
     rep.functions = kept.size();
     rep.chunks = chunk_text.size();
@@ -1296,6 +1605,14 @@ LiftReport lift_image(const Image &img, const Analysis &ana,
     write_if_changed(std::filesystem::path(out_dir) / "table.c", ft.str());
 
     return rep;
+}
+
+} // namespace
+
+LiftReport lift_image(const Image &img, const Analysis &ana,
+                      const std::string &out_dir, const LiftOptions &opts) {
+    std::unordered_map<uint32_t, int> fn_net_depth;
+    return lift_image_impl(img, ana, out_dir, opts, fn_net_depth);
 }
 
 LiftReport lift_images(std::vector<Image> &imgs, const std::string &out_dir,
@@ -1394,13 +1711,17 @@ LiftReport lift_images(std::vector<Image> &imgs, const std::string &out_dir,
     std::set<std::string> new_chunks;
     size_t chunk_idx = 0;
 
-    for (size_t i = 0; i < imgs.size(); ++i) {
+    std::unordered_map<uint32_t, int> shared_fn_depths;
+    for (uint32_t i : init_order) {
         Analysis ana = analyze_image(imgs[i]);
         std::string tmp_dir = out_dir + "/.tmp_" + std::to_string(i);
-        LiftReport r = lift_image(imgs[i], ana, tmp_dir, opts);
+        LiftReport r = lift_image_impl(imgs[i], ana, tmp_dir, opts, shared_fn_depths);
         total_rep.functions += r.functions;
         total_rep.dropped_data_seeds += r.dropped_data_seeds;
         total_rep.failed += r.failed;
+        total_rep.x87_tracked += r.x87_tracked;
+        total_rep.x87_fallback += r.x87_fallback;
+        for (const auto &[k, v] : r.x87_fallback_by_reason) total_rep.x87_fallback_by_reason[k] += v;
         for (const auto &[k, v] : r.traps_by_reason) total_rep.traps_by_reason[k] += v;
 
         // Move guest chunks to unified numbering, keeping unchanged outputs intact.

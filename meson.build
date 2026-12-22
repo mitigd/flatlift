@@ -34,6 +34,7 @@ flatlift_cli = executable('flatlift',
   'src/pe32.cpp',
   'src/analyze.cpp',
   'src/lift.cpp',
+  'src/x87_track.cpp',
   'src/overrides.cpp',
   'src/host_apis.cpp',
   dependencies: [capstone_dep],
@@ -116,6 +117,10 @@ test('longjmp', python,
 test('spin-loop', python,
   args: [files('tests/spin_loop.py'), meson.current_build_dir()],
   depends: [flatlift_cli, portable_rt],
+)
+test('x87-track', python,
+  args: [files('tests/x87_track.py'), meson.current_build_dir()],
+  depends: [flatlift_cli],
 )
 
 # Shared native enhancement menu (no game or guest runtime dependencies).
