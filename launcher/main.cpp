@@ -139,10 +139,10 @@ struct App {
     void playGame() {
         if(!published) return;
         const std::string exe=utf8(published.executable),guest=utf8(published.guest),cwd=utf8(published.guest.parent_path());
-        const char* args[]={exe.c_str(),guest.c_str(),nullptr};
         SDL_PropertiesID props=SDL_CreateProperties();
-        SDL_SetPointerProperty(props,SDL_PROP_PROCESS_CREATE_ARGS_POINTER,(void*)args);
-        SDL_SetStringProperty(props,SDL_PROP_PROCESS_CREATE_WORKING_DIRECTORY_STRING,cwd.c_str());
+        const auto started=launcher::inDirectory(props,cwd,{exe,guest});
+        std::vector<const char*> args;for(auto& a:started) args.push_back(a.c_str());args.push_back(nullptr);
+        SDL_SetPointerProperty(props,SDL_PROP_PROCESS_CREATE_ARGS_POINTER,(void*)args.data());
         SDL_SetBooleanProperty(props,SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN,true);
         SDL_Environment* env=launcher::childEnvironment();
         SDL_SetPointerProperty(props,SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER,env);

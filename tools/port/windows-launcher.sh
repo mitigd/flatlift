@@ -115,7 +115,7 @@ code-signed: click More info, then Run anyway.
 
 1. Setup: choose your $NAME folder; its disc image is found automatically
    (Add disc if it is elsewhere).
-2. Download the build tools when asked (about 180 MiB, once; shared with
+2. Download the build tools when asked (about 200 MiB, once; shared with
    other Flatlift ports under %LOCALAPPDATA%\\Flatlift).
 3. Build, then Play game.
 

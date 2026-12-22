@@ -63,6 +63,18 @@ SDL_Environment* childEnvironment(){
 #endif
     return env;
 }
+std::vector<std::string> inDirectory(SDL_PropertiesID props,const std::string& cwd,std::vector<std::string> args){
+#ifdef _WIN32
+    SDL_SetStringProperty(props,SDL_PROP_PROCESS_CREATE_WORKING_DIRECTORY_STRING,cwd.c_str());
+    return args;
+#else
+    (void)props;
+    // exec replaces the shell, so killing the process still stops the program.
+    std::vector<std::string> wrapped{"/bin/sh","-c","cd -- \"$0\" && exec \"$@\"",cwd};
+    wrapped.insert(wrapped.end(),args.begin(),args.end());
+    return wrapped;
+#endif
+}
 // Memory the system can give new processes now, in MiB; 0 if unknown.
 static uint64_t availableMemoryMiB(){
 #ifdef _WIN32
@@ -98,7 +110,9 @@ void Build::logBlock(std::vector<std::string> lines){
 void Build::cancel(){cancelled_=true;std::lock_guard lock(processMutex_);for(auto* p:processes_) SDL_KillProcess(p,true);}
 void Build::command(const std::vector<std::string>& args,const fs::path& cwd,const fs::path& tools,const fs::path& cc,const fs::path& cxx,bool stream){
     if(cancelled_) throw Cancelled{};
-    std::vector<const char*> argv;for(auto& a:args) argv.push_back(a.c_str());argv.push_back(nullptr);
+    SDL_PropertiesID props=SDL_CreateProperties();
+    const auto started=inDirectory(props,u8(cwd),args);
+    std::vector<const char*> argv;for(auto& a:started) argv.push_back(a.c_str());argv.push_back(nullptr);
     auto* env=childEnvironment();
     SDL_SetEnvironmentVariable(env,"CC",u8(cc).c_str(),true);SDL_SetEnvironmentVariable(env,"CXX",u8(cxx).c_str(),true);
     // flatlift reads the runtime sources to list host-implemented APIs.
@@ -110,10 +124,8 @@ void Build::command(const std::vector<std::string>& args,const fs::path& cwd,con
     const char* separator=":";
 #endif
     auto search=u8(tools/"bin")+separator+(oldPath?oldPath:"");SDL_SetEnvironmentVariable(env,"PATH",search.c_str(),true);
-    SDL_PropertiesID props=SDL_CreateProperties();
     SDL_SetPointerProperty(props,SDL_PROP_PROCESS_CREATE_ARGS_POINTER,argv.data());
     SDL_SetPointerProperty(props,SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER,env);
-    SDL_SetStringProperty(props,SDL_PROP_PROCESS_CREATE_WORKING_DIRECTORY_STRING,u8(cwd).c_str());
     SDL_SetNumberProperty(props,SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER,SDL_PROCESS_STDIO_APP);
     SDL_SetNumberProperty(props,SDL_PROP_PROCESS_CREATE_STDIN_NUMBER,SDL_PROCESS_STDIO_NULL);
     SDL_SetBooleanProperty(props,SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN,true);

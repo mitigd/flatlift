@@ -32,6 +32,10 @@ PublishedBuild publishedBuild(const std::filesystem::path& data);
 // Environment for processes the launcher starts (compiler, game): the user's own,
 // without the AppImage's variables. Caller destroys it.
 SDL_Environment* childEnvironment();
+// Sets cwd as the working directory of a process started with args and props.
+// Returns the arguments to start. On Linux, a shell does the chdir: SDL needs
+// posix_spawn_file_actions_addchdir, which the launcher's glibc 2.28 lacks.
+std::vector<std::string> inDirectory(SDL_PropertiesID props,const std::string& cwd,std::vector<std::string> args);
 // Parallel compile jobs for this machine: half its logical cores, and no more
 // than three quarters of the memory available now allows at 1 GiB a job; at least 1.
 unsigned buildJobs();
