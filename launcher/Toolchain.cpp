@@ -114,12 +114,45 @@ ToolchainSpec ToolchainSpec::currentHost() {
         "https://github.com/mstorsjo/llvm-mingw/releases/download/20261020/llvm-mingw-20261020-ucrt-x86_64.zip",
         "fd5462b7f5d93b2ff981fcd3f9c7e427e47f3203c64ea91c27bcc444eebd74cd",190612575,"bin/clang.exe","bin/clang++.exe"};
 #elif defined(__linux__) && defined(__x86_64__)
-    return {"llvm","21.1.8","linux-x86_64",
-        "https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.8/LLVM-21.1.8-Linux-X64.tar.xz",
-        "b3b7f2801d15d50736acea3c73982994d025b01c2f035b91ae3b49d1b575732b",2019005384,"bin/clang","bin/clang++"};
+    // Built by tools/port/linux-sdk.sh: Clang 21.1.8, static libc++, glibc 2.28 sysroot.
+    return {"flatlift-sdk","21.1.8-1","linux-x86_64",
+        "https://github.com/mitigd/flatlift/releases/download/sdk-21.1.8-1/flatlift-sdk-21.1.8-1-linux-x86_64.tar.xz",
+        "f8a4522df1de126b88ebc4d7699f73db2c9138c8f5ba071db7fcfacef7be331e",45275276,"bin/clang","bin/clang++"};
 #else
     throw std::runtime_error("No toolchain bundle configured for this host");
 #endif
+}
+std::optional<ToolchainSpec> ToolchainSpec::runtimeForHost() {
+    return std::nullopt;
+}
+BuildTools::BuildTools(ToolchainSpec compiler,std::optional<ToolchainSpec> runtime,fs::path home)
+    :compiler_(std::make_unique<Toolchain>(std::move(compiler),home)) {
+    if(runtime) runtime_=std::make_unique<Toolchain>(std::move(*runtime),home);
+}
+ToolStatus BuildTools::status() const {
+    ToolStatus a=compiler_->status();
+    if(!runtime_) return a;
+    ToolStatus b=runtime_->status();
+    for(auto* s:{&a,&b}) if(s->state==ToolState::Failed) return *s;
+    for(auto* s:{&a,&b}) if(s->state==ToolState::Cancelled) return *s;
+    if(a.state==ToolState::Ready && b.state==ToolState::Ready) return a;
+    if(!a.busy() && !b.busy()) return a.state==ToolState::Ready?b:a; // whichever is missing
+    // Both downloading, or one busy and one ready: report the busy one, with progress
+    // over both archives while they download.
+    ToolStatus busy=a.busy()?a:b;
+    if(a.busy() && b.busy() && a.state==b.state) {busy.done=a.done+b.done;busy.total=a.total+b.total;}
+    return busy;
+}
+void BuildTools::install(){
+    if(compiler_->status().state!=ToolState::Ready) compiler_->install();
+    if(runtime_ && runtime_->status().state!=ToolState::Ready) runtime_->install();
+}
+void BuildTools::cancel(){compiler_->cancel();if(runtime_) runtime_->cancel();}
+uint64_t BuildTools::bytes() const {
+    uint64_t n=0;
+    if(compiler_->status().state!=ToolState::Ready) n+=compiler_->spec().bytes;
+    if(runtime_ && runtime_->status().state!=ToolState::Ready) n+=runtime_->spec().bytes;
+    return n?n:compiler_->spec().bytes+(runtime_?runtime_->spec().bytes:0);
 }
 ToolchainSpec ToolchainSpec::load(const fs::path& path) {
     std::ifstream in(path);if(!in) throw std::runtime_error("Cannot open toolchain configuration");
@@ -131,6 +164,7 @@ ToolchainSpec ToolchainSpec::load(const fs::path& path) {
             throw std::runtime_error("Invalid toolchain configuration");
     }
     const std::set<std::string> keys{"id","version","host","url","sha256","bytes","compiler","cxx"};
+    if(!fields.contains("cxx")) fields["cxx"]=""; // a component with one required executable
     for(auto& [key,value]:fields) { (void)value;if(!keys.contains(key)) throw std::runtime_error("Unknown toolchain setting: "+key); }
     ToolchainSpec spec{fields.at("id"),fields.at("version"),fields.at("host"),fields.at("url"),fields.at("sha256"),
         std::stoull(fields.at("bytes")),fields.at("compiler"),fields.at("cxx")};spec.validate();return spec;
@@ -141,7 +175,7 @@ void ToolchainSpec::validate() const {
     if(sha256.size()!=64 || sha256.find_first_not_of("0123456789abcdef")!=std::string::npos || !bytes)
         throw std::runtime_error("Toolchain needs a pinned digest and archive size");
     if(!url.starts_with("https://")) throw std::runtime_error("Toolchain downloads require HTTPS");
-    safeRelative(compiler);safeRelative(cxx);
+    safeRelative(compiler);if(!cxx.empty()) safeRelative(cxx);
 }
 fs::path flatliftHome() {
     if(const char* p=std::getenv("FLATLIFT_HOME");p && *p) return fs::absolute(fromUtf8(p));
@@ -162,13 +196,13 @@ void Toolchain::update(ToolState s,uint64_t done,uint64_t total,std::string mess
 void Toolchain::checkCancelled() const {if(cancelled_) throw Cancelled{};}
 fs::path Toolchain::directory() const {return home_/"toolchains"/(spec_.id+"-"+spec_.version+"-"+spec_.host+"-"+spec_.sha256);}
 fs::path Toolchain::compiler() const {return directory()/fromUtf8(spec_.compiler);}
-fs::path Toolchain::cxx() const {return directory()/fromUtf8(spec_.cxx);}
+fs::path Toolchain::cxx() const {return spec_.cxx.empty()?fs::path{}:directory()/fromUtf8(spec_.cxx);}
 bool Toolchain::installed() const {
     std::ifstream in(directory()/".flatlift-complete");std::string marker;std::getline(in,marker);
     std::error_code ec;
-    if(marker!=spec_.sha256 || !fs::is_regular_file(compiler(),ec) || !fs::is_regular_file(cxx(),ec)) return false;
+    if(marker!=spec_.sha256 || !fs::is_regular_file(compiler(),ec) || (!spec_.cxx.empty() && !fs::is_regular_file(cxx(),ec))) return false;
 #ifndef _WIN32
-    if(access(compiler().c_str(),X_OK)!=0 || access(cxx().c_str(),X_OK)!=0) return false;
+    if(access(compiler().c_str(),X_OK)!=0 || (!spec_.cxx.empty() && access(cxx().c_str(),X_OK)!=0)) return false;
 #endif
     return true;
 }
@@ -294,6 +328,7 @@ void Toolchain::acquire(){
             payload=roots[0];
         }
         for(auto& p:{spec_.compiler,spec_.cxx}) {
+            if(p.empty()) continue;
             fs::path candidate=payload/fromUtf8(p);
             if(!fs::is_regular_file(candidate) || !inside(fs::relative(fs::canonical(candidate),fs::canonical(payload))))
                 throw std::runtime_error("Toolchain archive is missing a usable compiler");

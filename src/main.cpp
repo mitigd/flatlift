@@ -12,7 +12,7 @@
 
 static void usage() {
     std::fprintf(stderr,
-        "flatlift - static x86-32 -> C11 recompiler (PE32 -> Linux native, ELF32)\n"
+        "flatlift - static x86-32 -> C11 recompiler (PE32 -> native Windows and Linux x86_64)\n"
         "Usage:\n"
         "  flatlift --info <exe_or_dll>\n"
         "  flatlift --recomp <exe> [--dll <dll> ...] -o <out_dir> [--annotate] [--overrides <dir>]\n"

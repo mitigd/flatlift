@@ -1,0 +1,509 @@
+Flatlift changes to Wine 11.22
+
+The Wine DLLs Flatlift lifts run on Flatlift's host runtime instead of Wine's
+Unix side and full ole32/comctl32:
+
+- mmdevapi: calls the host audio driver (fl_mmdev.dll!fl_mmdev_call,
+  runtime/win32/audio/fl_mmdev.c) in place of __wine_unix_call and the
+  winepulse/winealsa drivers.
+- dsound, winmm: get the device enumerator from mmdevapi.dll's class factory,
+  since Flatlift's ole32 has no registry of in-process COM servers.
+- dsound: linear interpolation at the FIR center in place of the 64-tap x87 loop;
+  playpos advanced by bytes consumed since the last mix; sqrt in place of sqrtf;
+  no _controlfp_s.
+- msvfw32 (mciwnd): no comctl32; the play/stop button is a plain user32 button.
+
+diff --git a/dlls/dsound/dsound_main.c b/dlls/dsound/dsound_main.c
+index e2b9b81..57bb69e 100644
+--- a/dlls/dsound/dsound_main.c
++++ b/dlls/dsound/dsound_main.c
+@@ -145,15 +145,30 @@ static HRESULT get_mmdevenum(IMMDeviceEnumerator **devenum)
+ {
+     HRESULT hr, init_hr;
+ 
++    /* flatlift: flatlift's ole32 has no registry of in-process COM servers, so the
++     * enumerator comes straight from mmdevapi.dll's class factory. */
++    static HRESULT (WINAPI *pDllGetClassObject)(REFCLSID, REFIID, void **);
++    IClassFactory *factory;
++
+     init_hr = CoInitialize(NULL);
+ 
+-    hr = CoCreateInstance(&CLSID_MMDeviceEnumerator, NULL,
+-            CLSCTX_INPROC_SERVER, &IID_IMMDeviceEnumerator, (void**)devenum);
++    if(!pDllGetClassObject){
++        HMODULE mmdevapi = LoadLibraryW(L"mmdevapi.dll");
++        if(mmdevapi)
++            pDllGetClassObject = (void *)GetProcAddress(mmdevapi, "DllGetClassObject");
++    }
++    hr = pDllGetClassObject ? pDllGetClassObject(&CLSID_MMDeviceEnumerator,
++            &IID_IClassFactory, (void**)&factory) : REGDB_E_CLASSNOTREG;
++    if(SUCCEEDED(hr)){
++        hr = IClassFactory_CreateInstance(factory, NULL, &IID_IMMDeviceEnumerator,
++                (void**)devenum);
++        IClassFactory_Release(factory);
++    }
+     if(FAILED(hr)){
+         if(SUCCEEDED(init_hr))
+             CoUninitialize();
+         *devenum = NULL;
+-        ERR("CoCreateInstance failed: %08lx\n", hr);
++        ERR("mmdevapi DllGetClassObject failed: %08lx\n", hr);
+         return hr;
+     }
+ 
+diff --git a/dlls/dsound/mixer.c b/dlls/dsound/mixer.c
+index 127ec86..4284089 100644
+--- a/dlls/dsound/mixer.c
++++ b/dlls/dsound/mixer.c
+@@ -796,16 +796,11 @@ static void upsample(DWORD freq_adjust_num, DWORD freq_acc_start, UINT count, fl
+     UINT i;
+     for(i = 0; i < count; ++i) {
+         UINT ipos = ipos_num >> FREQ_ADJUST_SHIFT;
+-        UINT idx = ~(DWORD)ipos_num >> (FREQ_ADJUST_SHIFT - FIR_STEP_SHIFT) << FIR_WIDTH_SHIFT;
+         float rem = 1.0f - rem_inv;
+-
+-        int j;
+-        float sum = 0.0;
+         float* cache = &input[ipos];
+ 
+-        for (j = 0; j < FIR_WIDTH; j++)
+-            sum += (fir[idx + j] * rem_inv + fir[idx + j + FIR_WIDTH] * rem) * cache[j];
+-        output[i] = sum;
++        /* Linear interpolation at the FIR center avoids the 64-tap x87 loop. */
++        output[i] = cache[FIR_WIDTH / 2 - 1] * rem_inv + cache[FIR_WIDTH / 2] * rem;
+ 
+         rem_inv += rem_inv_step;
+         rem_inv -= rem_inv >= 1.0f ? 1.0f : 0.0f;
+@@ -1335,7 +1330,6 @@ DWORD CALLBACK DSOUND_mixthread(void *p)
+ 
+ 	TRACE("(%p)\n", dev);
+ 	SetThreadDescription(GetCurrentThread(), L"wine_dsound_mixer");
+-        _controlfp_s(NULL, _DN_FLUSH, _MCW_DN);
+ 
+         for (;;)
+         {
+diff --git a/dlls/dsound/primary.c b/dlls/dsound/primary.c
+index 3331b31..d1b0ebe 100644
+--- a/dlls/dsound/primary.c
++++ b/dlls/dsound/primary.c
+@@ -751,7 +751,9 @@ static HRESULT WINAPI PrimaryBufferImpl_GetCurrentPosition(IDirectSoundBuffer8 *
+ 		LeaveCriticalSection(&(device->mixlock));
+ 		return hres;
+ 	}
+-	mixpos = (device->playpos + pad * device->pwfx->nBlockAlign) % device->buflen;
++	/* flatlift: advance playpos by bytes consumed since the last mix instead
++	 * of adding the shrinking padding to the stale playpos. */
++	mixpos = (device->playpos + (device->pad > pad * device->pwfx->nBlockAlign ? device->pad - pad * device->pwfx->nBlockAlign : 0)) % device->buflen;
+ 	if (playpos)
+ 		*playpos = mixpos;
+ 	if (writepos) {
+diff --git a/dlls/dsound/sound3d.c b/dlls/dsound/sound3d.c
+index 554d1de..895497d 100644
+--- a/dlls/dsound/sound3d.c
++++ b/dlls/dsound/sound3d.c
+@@ -348,8 +348,8 @@ void DSOUND_Calc3DBuffer(IDirectSoundBufferImpl *dsb)
+ 		{
+ 			/* Sound is between speakers i and i+1 */
+ 			a = (flAngle-dsb->device->speaker_angles[i]) / (dsb->device->speaker_angles[i+1]-dsb->device->speaker_angles[i]);
+-			dsb->volpan.dwTotalAmpFactor[dsb->device->speaker_num[i]] = sqrtf(1.0f-a) * ingain;
+-			dsb->volpan.dwTotalAmpFactor[dsb->device->speaker_num[i+1]] = sqrtf(a) * ingain;
++			dsb->volpan.dwTotalAmpFactor[dsb->device->speaker_num[i]] = (float)sqrt(1.0f-a) * ingain;
++			dsb->volpan.dwTotalAmpFactor[dsb->device->speaker_num[i+1]] = (float)sqrt(a) * ingain;
+ 			return;
+ 		}
+ 	}
+@@ -357,8 +357,8 @@ void DSOUND_Calc3DBuffer(IDirectSoundBufferImpl *dsb)
+ 	/* Sound is between last and first speakers */
+ 	if (flAngle < dsb->device->speaker_angles[0]) { flAngle += M_PI*2.0f; }
+ 	a = (flAngle-dsb->device->speaker_angles[i]) / (M_PI*2.0f + dsb->device->speaker_angles[0]-dsb->device->speaker_angles[i]);
+-	dsb->volpan.dwTotalAmpFactor[dsb->device->speaker_num[i]] = sqrtf(1.0f-a) * ingain;
+-	dsb->volpan.dwTotalAmpFactor[dsb->device->speaker_num[0]] = sqrtf(a) * ingain;
++	dsb->volpan.dwTotalAmpFactor[dsb->device->speaker_num[i]] = (float)sqrt(1.0f-a) * ingain;
++	dsb->volpan.dwTotalAmpFactor[dsb->device->speaker_num[0]] = (float)sqrt(a) * ingain;
+ }
+ 
+ static void DSOUND_Mix3DBuffer(IDirectSoundBufferImpl *dsb)
+diff --git a/dlls/mmdevapi/client.c b/dlls/mmdevapi/client.c
+index e22dae1..69d1b84 100644
+--- a/dlls/mmdevapi/client.c
++++ b/dlls/mmdevapi/client.c
+@@ -202,103 +202,15 @@ static HRESULT stream_release(stream_handle stream)
+     return params.result;
+ }
+ 
+-static BOOL query_productname(void *data, LANGANDCODEPAGE *lang, LPVOID *buffer, UINT *len)
+-{
+-    WCHAR pn[37];
+-    swprintf(pn, ARRAY_SIZE(pn), L"\\StringFileInfo\\%04x%04x\\ProductName", lang->wLanguage, lang->wCodePage);
+-    return VerQueryValueW(data, pn, buffer, len) && *len;
+-}
+-
++/* flatlift: no version.dll here, so the session name is the executable's file
++ * name rather than its ProductName resource. */
+ WCHAR *get_application_name(void)
+ {
+     WCHAR path[MAX_PATH], *name;
+-    UINT translate_size, productname_size;
+-    LANGANDCODEPAGE *translate;
+-    LPVOID productname;
+-    BOOL found = FALSE;
+-    void *data = NULL;
+-    unsigned int i;
+-    LCID locale;
+-    DWORD size;
+ 
+     GetModuleFileNameW(NULL, path, ARRAY_SIZE(path));
+-
+-    size = GetFileVersionInfoSizeW(path, NULL);
+-    if (!size)
+-        goto skip;
+-
+-    data = malloc(size);
+-    if (!data)
+-        goto skip;
+-
+-    if (!GetFileVersionInfoW(path, 0, size, data))
+-        goto skip;
+-
+-    if (!VerQueryValueW(data, L"\\VarFileInfo\\Translation", (LPVOID *)&translate, &translate_size))
+-        goto skip;
+-
+-    /* No translations found. */
+-    if (translate_size < sizeof(LANGANDCODEPAGE))
+-        goto skip;
+-
+-    /* The following code will try to find the best translation. We first search for an
+-     * exact match of the language, then a match of the language PRIMARYLANGID, then we
+-     * search for a LANG_NEUTRAL match, and if that still doesn't work we pick the
+-     * first entry which contains a proper productname. */
+-    locale = GetThreadLocale();
+-
+-    for (i = 0; i < translate_size / sizeof(LANGANDCODEPAGE); i++) {
+-        if (translate[i].wLanguage == locale &&
+-            query_productname(data, &translate[i], &productname, &productname_size)) {
+-            found = TRUE;
+-            break;
+-        }
+-    }
+-
+-    if (!found) {
+-        for (i = 0; i < translate_size / sizeof(LANGANDCODEPAGE); i++) {
+-            if (PRIMARYLANGID(translate[i].wLanguage) == PRIMARYLANGID(locale) &&
+-                query_productname(data, &translate[i], &productname, &productname_size)) {
+-                found = TRUE;
+-                break;
+-            }
+-        }
+-    }
+-
+-    if (!found) {
+-        for (i = 0; i < translate_size / sizeof(LANGANDCODEPAGE); i++) {
+-            if (PRIMARYLANGID(translate[i].wLanguage) == LANG_NEUTRAL &&
+-                query_productname(data, &translate[i], &productname, &productname_size)) {
+-                found = TRUE;
+-                break;
+-            }
+-        }
+-    }
+-
+-    if (!found) {
+-        for (i = 0; i < translate_size / sizeof(LANGANDCODEPAGE); i++) {
+-            if (query_productname(data, &translate[i], &productname, &productname_size)) {
+-                found = TRUE;
+-                break;
+-            }
+-        }
+-    }
+-skip:
+-    if (found) {
+-        name = wcsdup(productname);
+-        free(data);
+-        return name;
+-    }
+-
+-    free(data);
+-
+     name = wcsrchr(path, '\\');
+-    if (!name)
+-        name = path;
+-    else
+-        name++;
+-
+-    return wcsdup(name);
++    return wcsdup(name ? name + 1 : path);
+ }
+ 
+ HRESULT validate_fmt(const WAVEFORMATEXTENSIBLE *fmt, BOOL compatible)
+diff --git a/dlls/mmdevapi/devenum.c b/dlls/mmdevapi/devenum.c
+index 8143208..7213b36 100644
+--- a/dlls/mmdevapi/devenum.c
++++ b/dlls/mmdevapi/devenum.c
+@@ -386,7 +386,7 @@ static HRESULT set_driver_prop_value(GUID *id, const EDataFlow flow, const PROPE
+     params.buffer_size = &size;
+ 
+     while (1) {
+-        __wine_unix_call(drvs.module_unixlib, get_prop_value, &params);
++        fl_mmdev_call(get_prop_value, &params);
+ 
+         if (params.result != E_NOT_SUFFICIENT_BUFFER)
+             break;
+@@ -676,7 +676,7 @@ HRESULT load_driver_devices(EDataFlow flow)
+     do {
+         free(params.endpoints);
+         params.endpoints = malloc(params.size);
+-        __wine_unix_call(drvs.module_unixlib, get_endpoint_ids, &params);
++        fl_mmdev_call(get_endpoint_ids, &params);
+     } while (params.result == HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER));
+ 
+     if (FAILED(params.result))
+diff --git a/dlls/mmdevapi/main.c b/dlls/mmdevapi/main.c
+index 70eace8..b3efdb9 100644
+--- a/dlls/mmdevapi/main.c
++++ b/dlls/mmdevapi/main.c
+@@ -50,7 +50,7 @@ WINE_DEFAULT_DEBUG_CHANNEL(mmdevapi);
+ DriverFuncs drvs;
+ static DriverFuncs midi_driver;
+ 
+-#define MIDI_CALL(code,args)  __wine_unix_call( midi_driver.module_unixlib, code, args )
++#define MIDI_CALL(code,args)  fl_mmdev_call( code, args )
+ 
+ const WCHAR drv_keyW[] = L"Software\\Wine\\Drivers";
+ 
+@@ -69,127 +69,56 @@ static const char *get_priority_string(int prio)
+     return "Invalid";
+ }
+ 
++/* flatlift: there is one driver, fl_mmdev.dll's fl_mmdev_call. The Wine
++ * driver list (pulse,alsa,...) and its HKCU\Software\Wine\Drivers override
++ * do not apply. */
++static const WCHAR destiny_driver_name[] = L"wineflatlift.drv";
++
+ static BOOL load_driver(const WCHAR *name, DriverFuncs *driver)
+ {
+     NTSTATUS status;
+-    WCHAR driver_module[264], path[MAX_PATH];
+-    UNICODE_STRING str;
++    WCHAR path[MAX_PATH];
+     struct test_connect_params params;
+ 
+-    lstrcpyW(driver_module, L"wine");
+-    lstrcatW(driver_module, name);
+-    lstrcatW(driver_module, L".drv");
+-    RtlInitUnicodeString( &str, driver_module );
+-
+-    TRACE("Attempting to load %s\n", wine_dbgstr_w(driver_module));
+-
+-    status = __wine_load_unix_lib( &str, &driver->module, &driver->module_unixlib );
+-    if (status)
+-    {
+-        TRACE("Unable to load %s: %lx\n", wine_dbgstr_w(driver_module), status );
++    if ((status = fl_mmdev_call(process_attach, NULL))) {
++        ERR("Unable to initialize the flatlift audio driver: %lx\n", status);
+         return FALSE;
+     }
+ 
+-    if ((status = __wine_unix_call(driver->module_unixlib, process_attach, NULL))) {
+-        ERR("Unable to initialize library: %lx\n", status);
+-        goto fail;
+-    }
+-
+     GetModuleFileNameW(NULL, path, ARRAY_SIZE(path));
+     params.name     = wcsrchr(path, '\\');
+     params.name     = params.name ? params.name + 1 : path;
+     params.priority = Priority_Neutral;
+ 
+-    if ((status = __wine_unix_call(driver->module_unixlib, test_connect, &params))) {
++    if ((status = fl_mmdev_call(test_connect, &params))) {
+         ERR("Unable to retrieve driver priority: %lx\n", status);
+-        goto fail;
++        return FALSE;
+     }
+ 
++    driver->module = driver->module_unixlib = 1;
+     driver->priority = params.priority;
++    lstrcpyW(driver->module_name, name);
+ 
+-    lstrcpyW(driver->module_name, driver_module);
+-
+-    TRACE("Successfully loaded %s with priority %s\n",
+-            wine_dbgstr_w(driver_module), get_priority_string(driver->priority));
+-
++    TRACE("Loaded %s with priority %s\n", wine_dbgstr_w(name), get_priority_string(driver->priority));
+     return TRUE;
+-fail:
+-    __wine_unload_unix_lib( driver->module );
+-    return FALSE;
+ }
+ 
+ static BOOL WINAPI init_driver(INIT_ONCE *once, void *param, void **context)
+ {
+-    static WCHAR default_list[] = L"pulse,alsa,oss,coreaudio";
+-    DriverFuncs driver;
+-    HKEY key;
+-    WCHAR reg_list[256], *p, *next, *driver_list = default_list;
+-
+-    if(RegOpenKeyW(HKEY_CURRENT_USER, drv_keyW, &key) == ERROR_SUCCESS){
+-        DWORD size = sizeof(reg_list);
+-
+-        if(RegQueryValueExW(key, L"Audio", 0, NULL, (BYTE*)reg_list, &size) == ERROR_SUCCESS){
+-            if(reg_list[0] == '\0'){
+-                TRACE("User explicitly chose no driver\n");
+-                RegCloseKey(key);
+-                return TRUE;
+-            }
++    DriverFuncs driver = {0};
+ 
+-            driver_list = reg_list;
+-        }
+-
+-        RegCloseKey(key);
+-    }
+-
+-    TRACE("Loading driver list %s\n", wine_dbgstr_w(driver_list));
+-    for(next = p = driver_list; next; p = next + 1){
+-        next = wcschr(p, ',');
+-        if(next)
+-            *next = '\0';
+-
+-        driver.priority = Priority_Unavailable;
+-        if(load_driver(p, &driver)){
+-            if(driver.priority == Priority_Unavailable)
+-                __wine_unload_unix_lib(driver.module);
+-            else if(!drvs.module || driver.priority > drvs.priority){
+-                TRACE("Selecting driver %s with priority %s\n",
+-                        wine_dbgstr_w(p), get_priority_string(driver.priority));
+-                if(drvs.module)
+-                    __wine_unload_unix_lib(drvs.module);
+-                drvs = driver;
+-            }else
+-                __wine_unload_unix_lib(driver.module);
+-        }else
+-            TRACE("Failed to load driver %s\n", wine_dbgstr_w(p));
+-
+-        if(next)
+-            *next = ',';
+-    }
+-
+-    if (drvs.module != 0)
++    if (load_driver(destiny_driver_name, &driver) && driver.priority != Priority_Unavailable)
+     {
+-        WCHAR midi_drvname[64];
+-
+-        midi_drvname[0] = 0;
+-        wine_unix_call( midi_get_driver, midi_drvname );
+-        if (midi_drvname[0])
+-        {
+-            if (load_driver( midi_drvname, &midi_driver ))
+-                TRACE( "loaded %s as MIDI driver\n", debugstr_w(midi_driver.module_name) );
+-            else
+-               TRACE( "failed to load MIDI driver %s\n", wine_dbgstr_w(midi_drvname) );
+-        }
+-        else midi_driver = drvs;
++        drvs = driver;
++        /* MIDI stays with winmm; the driver has no MIDI devices. */
++        midi_driver = drvs;
+ 
+         load_devices_from_reg();
+         load_driver_devices(eRender);
+         load_driver_devices(eCapture);
+     }
+-
+-    if (drvs.module == 0)
+-        ERR("No driver from %s could be initialized. "
+-            "Maybe check dependencies with WINEDEBUG=warn+module.\n",
+-            wine_dbgstr_w(driver_list));
++    else
++        ERR("The flatlift audio driver is unavailable; no audio devices.\n");
+ 
+     return TRUE;
+ }
+@@ -211,12 +140,7 @@ BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved)
+             }
+             if (lpvReserved) break;
+ 
+-            wine_unix_call( main_loop_stop, NULL );
+-            if (drvs.module_unixlib)
+-            {
+-                __wine_unload_unix_lib( drvs.module );
+-                if (midi_driver.module != drvs.module) __wine_unload_unix_lib( midi_driver.module );
+-            }
++            if (drvs.module_unixlib) wine_unix_call( main_loop_stop, NULL );
+             MMDevEnum_Free();
+             break;
+     }
+diff --git a/dlls/mmdevapi/mmdevapi_private.h b/dlls/mmdevapi/mmdevapi_private.h
+index b475d81..69affd9 100644
+--- a/dlls/mmdevapi/mmdevapi_private.h
++++ b/dlls/mmdevapi/mmdevapi_private.h
+@@ -112,9 +112,14 @@ typedef struct MMDevice {
+     struct list entry;
+ } MMDevice;
+ 
++/* flatlift: the audio driver is flatlift's host (fl_mmdev.dll), not a Unix library.
++ * It implements the unixlib.h calls on guest pointers to the i386 parameter
++ * structs. DriverFuncs.module/module_unixlib are 1 once it has loaded. */
++DECLSPEC_IMPORT NTSTATUS WINAPI fl_mmdev_call(unsigned int code, void *args);
++
+ static inline void wine_unix_call(const unsigned int code, void *args)
+ {
+-    const NTSTATUS status = __wine_unix_call(drvs.module_unixlib, code, args);
++    const NTSTATUS status = fl_mmdev_call(code, args);
+     assert(!status);
+ }
+ 
+diff --git a/dlls/msvfw32/mciwnd.c b/dlls/msvfw32/mciwnd.c
+index 8e2fa1f..42a1b4f 100644
+--- a/dlls/msvfw32/mciwnd.c
++++ b/dlls/msvfw32/mciwnd.c
+@@ -291,18 +291,13 @@ static LRESULT MCIWND_Create(HWND hWnd, LPCREATESTRUCTW cs)
+ 
+     if (!(mwi->dwStyle & MCIWNDF_NOPLAYBAR))
+     {
+-        INITCOMMONCONTROLSEX init;
+         static const WCHAR playW[] = {'P','l','a','y',0};
+ 
+-        /* adding the other elements: play/stop button, menu button, status */
++        /* flatlift: no comctl32; play/stop button is a plain user32 button. */
+         hChld = CreateWindowExW(0, buttonW, playW, WS_CHILD|WS_VISIBLE, 0, cs->cy, 32, 32,
+                                 hWnd, (HMENU)CTL_PLAYSTOP, cs->hInstance, 0L);
+         TRACE("Get Button1: %p\n", hChld);
+ 
+-        init.dwSize = sizeof(init);
+-        init.dwICC = ICC_BAR_CLASSES;
+-        InitCommonControlsEx(&init);
+-
+         hChld = CreateWindowExW(0, TRACKBAR_CLASSW, NULL, WS_CHILD|WS_VISIBLE, 64, cs->cy, cs->cx - 64, 32,
+                                 hWnd, (HMENU)CTL_TRACKBAR, cs->hInstance, 0L);
+         TRACE("Get status: %p\n", hChld);
+diff --git a/dlls/winmm/waveform.c b/dlls/winmm/waveform.c
+index 5b9134d..80f4a30 100644
+--- a/dlls/winmm/waveform.c
++++ b/dlls/winmm/waveform.c
+@@ -781,8 +781,25 @@ static BOOL WINAPI WINMM_InitMMDevices(INIT_ONCE *once, void *param, void **cont
+ 
+     init_hr = CoInitialize(NULL);
+ 
+-    hr = CoCreateInstance(&CLSID_MMDeviceEnumerator, NULL,
+-            CLSCTX_INPROC_SERVER, &IID_IMMDeviceEnumerator, (void**)&g_devenum);
++    /* flatlift: ole32 has no registry of in-process COM servers, so the
++     * enumerator comes straight from mmdevapi.dll's class factory. */
++    {
++        static HRESULT (WINAPI *pDllGetClassObject)(REFCLSID, REFIID, void **);
++        IClassFactory *factory;
++
++        if (!pDllGetClassObject)
++        {
++            HMODULE mod = LoadLibraryW(L"mmdevapi.dll");
++            if (mod) pDllGetClassObject = (void *)GetProcAddress(mod, "DllGetClassObject");
++        }
++        hr = pDllGetClassObject ? pDllGetClassObject(&CLSID_MMDeviceEnumerator,
++                &IID_IClassFactory, (void **)&factory) : REGDB_E_CLASSNOTREG;
++        if (SUCCEEDED(hr))
++        {
++            hr = IClassFactory_CreateInstance(factory, NULL, &IID_IMMDeviceEnumerator, (void **)&g_devenum);
++            IClassFactory_Release(factory);
++        }
++    }
+     if(FAILED(hr))
+         goto exit;
+ 

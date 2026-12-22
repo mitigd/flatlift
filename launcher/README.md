@@ -125,8 +125,14 @@ coordinate their installation through a shared lock.
 
 | Host | Shared Flatlift folder | Default download |
 | --- | --- | --- |
-| Linux | `$XDG_DATA_HOME/flatlift`, falling back to `~/.local/share/flatlift` | Flatlift Linux SDK (Clang 21.1.8, glibc 2.28 sysroot, libc++), about 130 MiB |
+| Linux | `$XDG_DATA_HOME/flatlift`, falling back to `~/.local/share/flatlift` | Flatlift Linux SDK 21.1.8-1 (Clang, glibc 2.28 sysroot, libc++), about 43 MiB, from this repository's `sdk-21.1.8-1` release |
 | Windows | `%LOCALAPPDATA%\Flatlift` | LLVM-MinGW UCRT 20261020, about 182 MiB |
+
+Without a local Flatlift folder (see [Game builds](#game-builds)) the build tools
+also include Flatlift's runtime for the host, downloaded the same way from this
+repository's release: the `flatlift` CLI, runtime libraries and sources, and the
+Wine DLLs (`tools/port/package-runtime.sh`). The dialog shows both as one
+download.
 
 Toolchains are stored beneath `toolchains/` and verified archives beneath
 `downloads/`. Set `FLATLIFT_HOME` to relocate the shared folder. Another port
@@ -135,7 +141,9 @@ existing versions intact. No package manager is invoked.
 
 A distribution can select another pinned bundle with `--toolchain FILE`. The
 UTF-8 `key=value` file requires `id`, `version`, `host`, HTTPS `url`, `sha256`,
-compressed `bytes`, and relative `compiler`/`cxx` executable paths. Archives may
+compressed `bytes`, and relative `compiler`/`cxx` executable paths (`cxx` is
+optional). `--runtime FILE` selects a runtime archive the same way, with
+`compiler=build/linux/flatlift` (Windows: `build/windows/flatlift.exe`). Archives may
 contain the tools at their root or inside one enclosing directory. The shipped
 pins are defined in `Toolchain.cpp`. Only trusted distribution configuration
 should select a toolchain.
@@ -169,8 +177,10 @@ port sources using the downloaded compiler (several files at once: half the
 logical cores, fewer if available memory is under 1 GiB a job), links the native
 game, and publishes a new build without replacing a previous successful build on
 failure.
-Choose the Flatlift dependency with `--flatlift DIR` or `FLATLIFT_ROOT`; the default
-is the port's `third_party/flatlift`.
+The Flatlift folder is, in order: `--flatlift DIR`, `FLATLIFT_ROOT`, a `flatlift/`
+folder beside the launcher, the port's `third_party/flatlift` submodule, and
+otherwise the downloaded runtime. `--runtime FILE` always uses the downloaded
+runtime.
 
 The Linux build uses the downloaded SDK (`tools/port/linux-sdk.sh`) and
 `build/linux/` in the Flatlift folder (`tools/port/linux-runtime.sh`): `flatlift`,
@@ -182,8 +192,7 @@ driver's Vulkan loader; SDL3 loads the display and audio libraries at run time.
 The Windows build uses `build/windows/` in the Flatlift folder: `flatlift.exe`,
 the runtime libraries, and SDL3/SDL3_ttf/FreeType/Vulkan import libraries and
 DLLs. `tools/port/windows-runtime.sh [DEST]` cross-builds and stages it from
-Linux; with `DEST` it writes a complete bundle. A `flatlift/` folder beside the
-launcher is used when `--flatlift` and `FLATLIFT_ROOT` are unset. The game is
+Linux; with `DEST` it writes a complete bundle. The game is
 linked as `<output>.exe`, with SDL3.dll and SDL3_ttf.dll copied beside it.
 
 Setup's **Game discs** list holds the CD images for drive D:, in disc order

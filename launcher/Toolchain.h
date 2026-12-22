@@ -2,7 +2,9 @@
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 
@@ -10,8 +12,11 @@ namespace launcher {
 struct ToolchainSpec {
     std::string id, version, host, url, sha256;
     uint64_t bytes = 0;
-    std::string compiler, cxx;
+    std::string compiler, cxx; // files the archive must provide; cxx is optional
     static ToolchainSpec currentHost();
+    // Flatlift's prebuilt runtime for this host (tools/port/package-runtime.sh): the
+    // flatlift CLI, runtime libraries and sources, and the Wine DLLs. Empty until pinned.
+    static std::optional<ToolchainSpec> runtimeForHost();
     static ToolchainSpec load(const std::filesystem::path& path);
     void validate() const;
 };
@@ -48,5 +53,19 @@ private:
     void checkCancelled() const;
     bool installed() const;
     void acquire();
+};
+// Everything a build downloads, shown to the player as one set of build tools: the
+// compiler, and Flatlift's runtime when no local Flatlift folder is used.
+class BuildTools {
+public:
+    BuildTools(ToolchainSpec compiler, std::optional<ToolchainSpec> runtime, std::filesystem::path home);
+    ToolStatus status() const;
+    void install();
+    void cancel();
+    const Toolchain& compiler() const { return *compiler_; }
+    const Toolchain* runtime() const { return runtime_.get(); }
+    uint64_t bytes() const; // download size of the parts not yet installed
+private:
+    std::unique_ptr<Toolchain> compiler_, runtime_;
 };
 }

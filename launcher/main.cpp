@@ -120,7 +120,7 @@ struct App {
     Uint64 axisNext = 0;
     std::string notice;
     std::vector<fs::path> directories;
-    std::unique_ptr<launcher::Toolchain> tools;
+    std::unique_ptr<launcher::BuildTools> tools;
     launcher::Build build;
     launcher::PublishedBuild published; // what Play game starts
     std::string buildFeedback;
@@ -131,7 +131,9 @@ struct App {
         if (!tools || tools->status().state != launcher::ToolState::Ready) {toolPrompt=true;focus="download";return;}
         buildFeedback.clear();
         page=Page::Build;focus="cancel";
-        build.start(portRoot,flatliftRoot,gameHome,dataHome,*tools,discs);
+        // No local Flatlift folder: build with the downloaded runtime.
+        auto flatlift=flatliftRoot.empty() && tools->runtime()?tools->runtime()->directory():flatliftRoot;
+        build.start(portRoot,flatlift,gameHome,dataHome,tools->compiler(),discs);
     }
     // Start the finished build as run.sh does: original executable as argument, game folder as cwd.
     void playGame() {
@@ -535,7 +537,7 @@ struct App {
         text(ready?"Already installed. You can build without downloading again.":"Download these tools once and reuse them across your games.",x+28,y+72,13,theme.muted,w-56);
         text(state.message,x+28,y+112,14,state.state==launcher::ToolState::Failed?theme.text:theme.accent,w-56);
         text("Shared location",x+28,y+153,11,theme.muted);
-        text(utf8(tools->directory().parent_path()),x+28,y+175,11,theme.muted,w-56);
+        text(utf8(tools->compiler().directory().parent_path()),x+28,y+175,11,theme.muted,w-56);
         if(state.busy()) {
             float pw=w-56;rect({x+28,y+224,pw,6},theme.raised,3);
             if(state.total) {
@@ -549,7 +551,7 @@ struct App {
             if(button("tools-ready","Continue to build",{x+28,y+h-72,210,44},true)) {toolPrompt=false;page=Page::Setup;focus="game";}
             if(button("later","Close",{x+252,y+h-72,130,44})) {toolPrompt=false;focus="tools";}
         } else {
-            text("GitHub download · "+std::to_string(tools->spec().bytes/1048576)+" MB",x+28,y+224,13,theme.muted,w-56);
+            text("GitHub download · "+std::to_string((tools->bytes()+524288)/1048576)+" MB",x+28,y+224,13,theme.muted,w-56);
             if(button("download",state.state==launcher::ToolState::Failed?"Retry download":"Download tools",{x+28,y+h-72,210,44},true)) {tools->install();focus="stop-tools";}
             if(button("later","Not now",{x+252,y+h-72,130,44})) {toolPrompt=false;focus="tools";}
         }
@@ -688,15 +690,16 @@ int main(int argc,char** argv) {
     try {
         App app;
         int width=1240,height=800;
-        std::string screenshot,themePath,toolchainPath,screen="home";
+        std::string screenshot,themePath,toolchainPath,runtimePath,screen="home";
         double quitAfter=0;
         for(int i=1;i<argc;++i) {
             std::string arg=argv[i];
-            if(arg=="--help") {SDL_Log("--theme FILE --toolchain FILE --port DIR --flatlift DIR --screen home|setup|build --width N --height N --screenshot FILE.bmp --quit-after SECONDS");return 0;}
+            if(arg=="--help") {SDL_Log("--theme FILE --toolchain FILE --runtime FILE --port DIR --flatlift DIR --screen home|setup|build --width N --height N --screenshot FILE.bmp --quit-after SECONDS");return 0;}
             if(i+1>=argc) throw std::runtime_error("Missing value for "+arg);
             std::string value=argv[++i];
             if(arg=="--theme") themePath=value;
             else if(arg=="--toolchain") toolchainPath=value;
+            else if(arg=="--runtime") runtimePath=value;
             else if(arg=="--port") app.portRoot=fs::absolute(pathUtf8(value));
             else if(arg=="--flatlift") app.flatliftRoot=fs::absolute(pathUtf8(value));
             else if(arg=="--screen") screen=value;
@@ -721,9 +724,17 @@ int main(int argc,char** argv) {
         if(app.flatliftRoot.empty()) {
             if(const char* root=std::getenv("FLATLIFT_ROOT");root && *root) app.flatliftRoot=fs::absolute(pathUtf8(root));
             else if(fs::is_directory(base/"flatlift")) app.flatliftRoot=base/"flatlift"; // bundled beside the launcher
-            else if(!app.portRoot.empty()) app.flatliftRoot=app.portRoot/"third_party/flatlift";
+            else if(!app.portRoot.empty() && fs::is_directory(app.portRoot/"third_party/flatlift/runtime"))
+                app.flatliftRoot=app.portRoot/"third_party/flatlift"; // a port checkout with its submodule
         }
-        app.tools=std::make_unique<launcher::Toolchain>(toolchainPath.empty()?launcher::ToolchainSpec::currentHost():launcher::ToolchainSpec::load(pathUtf8(toolchainPath)),launcher::flatliftHome());
+        // Without a local Flatlift folder, the runtime is downloaded with the compiler.
+        std::optional<launcher::ToolchainSpec> runtime;
+        if(!runtimePath.empty()) runtime=launcher::ToolchainSpec::load(pathUtf8(runtimePath));
+        else if(app.flatliftRoot.empty()) runtime=launcher::ToolchainSpec::runtimeForHost();
+        if(app.flatliftRoot.empty() && !runtime) throw std::runtime_error("No Flatlift runtime: use --flatlift DIR or --runtime FILE");
+        if(!runtimePath.empty()) app.flatliftRoot.clear();
+        app.tools=std::make_unique<launcher::BuildTools>(toolchainPath.empty()?launcher::ToolchainSpec::currentHost():launcher::ToolchainSpec::load(pathUtf8(toolchainPath)),
+            runtime,launcher::flatliftHome());
         app.toolPrompt=app.tools->status().state!=launcher::ToolState::Ready;
         if(app.toolPrompt) app.focus="download";
         std::string title=app.name+" · Launcher";

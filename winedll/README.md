@@ -11,15 +11,20 @@ Builds selected user-mode DLLs from `third_party/wine` as ordinary 32-bit Window
 ## Build
 
 ```bash
+# 0. Apply Flatlift's changes to the pinned Wine submodule (third_party/wine-patches)
+sh tools/patch-wine.sh
+
 # 1. Build flatlift + flatlift-gen-importlibs
 ninja -C build
 
 # 2. Generate import libraries from runtime/ (ntdll is in runtime/ntdll)
 ./build/flatlift-gen-importlibs runtime winedll/build/implib
+#    It also writes a minimal msvcrt import library; the full one replaces it in step 3.
+rm -f winedll/build/implib/libmsvcrt.a winedll/build/implib/msvcrt.def
 
 # 3. Cross-build Wine PE32 DLLs
 cmake -S winedll -B winedll/build -G Ninja -DCMAKE_TOOLCHAIN_FILE=winedll/toolchain-i686.cmake
-ninja -C winedll/build
+ninja -C winedll/build   # avifil32 does not link yet: name the DLL targets you need
 ```
 
 ## Debug output
