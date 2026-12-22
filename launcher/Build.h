@@ -29,6 +29,9 @@ struct PublishedBuild {
     explicit operator bool() const { return !executable.empty(); }
 };
 PublishedBuild publishedBuild(const std::filesystem::path& data);
+// Environment for processes the launcher starts (compiler, game): the user's own,
+// without the AppImage's variables. Caller destroys it.
+SDL_Environment* childEnvironment();
 // Parallel compile jobs for this machine: half its logical cores, and no more
 // than three quarters of the memory available now allows at 1 GiB a job; at least 1.
 unsigned buildJobs();

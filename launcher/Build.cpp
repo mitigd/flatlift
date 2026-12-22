@@ -53,6 +53,16 @@ PublishedBuild publishedBuild(const fs::path& data){
     if(!fs::is_regular_file(b.executable,e) || !fs::is_regular_file(b.guest,e)) return {};
     return b;
 }
+SDL_Environment* childEnvironment(){
+    auto* env=SDL_CreateEnvironment(true);if(!env) throw std::runtime_error(SDL_GetError());
+#ifndef _WIN32
+    // FLATLIFT_APPIMAGE is set by the AppImage's AppRun (tools/port/linux-appimage.sh).
+    // Its launcher is self-contained, so only the AppImage's own variables are dropped.
+    if(SDL_GetEnvironmentVariable(env,"FLATLIFT_APPIMAGE"))
+        for(auto* v:{"FLATLIFT_APPIMAGE","APPDIR","APPIMAGE","ARGV0","OWD"}) SDL_UnsetEnvironmentVariable(env,v);
+#endif
+    return env;
+}
 // Memory the system can give new processes now, in MiB; 0 if unknown.
 static uint64_t availableMemoryMiB(){
 #ifdef _WIN32
@@ -89,7 +99,7 @@ void Build::cancel(){cancelled_=true;std::lock_guard lock(processMutex_);for(aut
 void Build::command(const std::vector<std::string>& args,const fs::path& cwd,const fs::path& tools,const fs::path& cc,const fs::path& cxx,bool stream){
     if(cancelled_) throw Cancelled{};
     std::vector<const char*> argv;for(auto& a:args) argv.push_back(a.c_str());argv.push_back(nullptr);
-    auto* env=SDL_CreateEnvironment(true);if(!env) throw std::runtime_error(SDL_GetError());
+    auto* env=childEnvironment();
     SDL_SetEnvironmentVariable(env,"CC",u8(cc).c_str(),true);SDL_SetEnvironmentVariable(env,"CXX",u8(cxx).c_str(),true);
     // flatlift reads the runtime sources to list host-implemented APIs.
     if(!flatliftRoot_.empty()) SDL_SetEnvironmentVariable(env,"FLATLIFT_ROOT",u8(flatliftRoot_).c_str(),true);

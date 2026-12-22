@@ -144,8 +144,10 @@ struct App {
         SDL_SetPointerProperty(props,SDL_PROP_PROCESS_CREATE_ARGS_POINTER,(void*)args);
         SDL_SetStringProperty(props,SDL_PROP_PROCESS_CREATE_WORKING_DIRECTORY_STRING,cwd.c_str());
         SDL_SetBooleanProperty(props,SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN,true);
+        SDL_Environment* env=launcher::childEnvironment();
+        SDL_SetPointerProperty(props,SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER,env);
         SDL_Process* process=SDL_CreateProcessWithProperties(props);
-        SDL_DestroyProperties(props);
+        SDL_DestroyProperties(props);SDL_DestroyEnvironment(env);
         if(!process) {buildFeedback="Could not start "+name+": "+SDL_GetError();return;}
         SDL_DestroyProcess(process); // detached: the game keeps running
         buildFeedback=name+" is starting…";
@@ -714,6 +716,11 @@ int main(int argc,char** argv) {
         app.fontPath=pathUtf8(SDL_GetBasePath())/"assets/font.ttf";
         auto base=pathUtf8(SDL_GetBasePath());
         app.dataHome=base/"build";
+        // The AppImage's own folder is read-only: keep builds beside the .AppImage file.
+        if(const char* image=std::getenv("APPIMAGE");image && *image && std::getenv("FLATLIFT_APPIMAGE")) {
+            app.dataHome=fs::absolute(pathUtf8(image));
+            app.dataHome+=".data";
+        }
         // A build from an earlier session: offer Play game and remember its game folder.
         if((app.published=launcher::publishedBuild(app.dataHome)) && app.gameHome.empty()) {
             app.gameHome=app.published.guest.parent_path();

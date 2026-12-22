@@ -250,6 +250,12 @@ void Toolchain::acquire(){
             if(!out) throw std::runtime_error("Cannot create toolchain download file");
             struct Transfer {Toolchain* self;std::ofstream* out;uint64_t received=0;bool oversized=false;} transfer{this,&out};
             curl_easy_setopt(curl.get(),CURLOPT_URL,spec_.url.c_str());
+#ifndef _WIN32
+            // The AppImage's static curl has no compiled-in CA bundle: use the distribution's.
+            for(const char* bundle:{"/etc/ssl/certs/ca-certificates.crt","/etc/pki/tls/certs/ca-bundle.crt",
+                                    "/etc/ssl/ca-bundle.pem","/etc/pki/tls/cacert.pem","/etc/ssl/cert.pem"})
+                if(::access(bundle,R_OK)==0) {curl_easy_setopt(curl.get(),CURLOPT_CAINFO,bundle);break;}
+#endif
             curl_easy_setopt(curl.get(),CURLOPT_USERAGENT,"Flatlift-Launcher/1");
             curl_easy_setopt(curl.get(),CURLOPT_FOLLOWLOCATION,1L);
             curl_easy_setopt(curl.get(),CURLOPT_MAXREDIRS,5L);
