@@ -5,6 +5,9 @@
 #include <filesystem>
 #include <fstream>
 
+/* Optional, defined by a port: adds its own rows (tab 3, Game). See menu.h. */
+extern "C" void fl_port_menu(void) __attribute__((weak));
+
 extern VulkanPresenter g_vulkanPresenter;
 namespace User32 {
 extern SDL_Window *s_window;
@@ -171,6 +174,7 @@ void InitializeEnhancementMenu(const char *exe) {
         std::ifstream in(mediaConfig); std::string path;
         while (std::getline(in, path)) cd_add_image(path.c_str());
     }
+    if (fl_port_menu) fl_port_menu();
     fl_menu_add_action("session.media.add", 3, "Add disc image", "Browse folders with keyboard, mouse, or controller. Supports ISO and CUE/BIN data discs.",
         [](int, void *) { fl_menu_pick_disc(AddDisc, nullptr); }, nullptr);
     fl_menu_add_action("session.media.next", 3, "Next disc", "Cycle the configured discs. Ctrl + Shift + D also works outside this menu.",

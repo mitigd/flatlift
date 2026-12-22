@@ -10,7 +10,12 @@ typedef void (*FlMenuCapture)(int open, void *userdata);
 typedef void (*FlMenuFile)(const char *path, void *userdata);
 /* Optional project config (e.g. config/game.c):
  * const char *const fl_game_name = "My Game";
- * Supplies the enhancement menu title; otherwise the executable stem is used. */
+ * Supplies the enhancement menu title; otherwise the executable stem is used.
+ *
+ * A project may also define void fl_port_menu(void) to add its own rows with the
+ * fl_menu_add_* functions below, on tab 3 (Game). It runs once on the SDL owner
+ * thread while the menu is set up. A saved value is applied through the row's
+ * callback as the row is added. */
 void fl_menu_init(SDL_Window *window, const char *game, FlMenuCapture capture, void *userdata);
 void fl_menu_shutdown(void);
 void fl_menu_add_choice(const char *id, int tab, const char *label, const char *help,

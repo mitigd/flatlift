@@ -19,6 +19,11 @@
 #include <vector>
 #include <algorithm>
 
+/* Optional project config (e.g. config/game.c):
+ * const char *const fl_window_title = "My Game";
+ * Fixes the host window title; otherwise it follows the guest's main window. */
+extern "C" const char *const fl_window_title __attribute__((weak));
+
 extern VulkanPresenter g_vulkanPresenter;
 extern "C" void win32_boot_guest(Ctx *c);
 
@@ -120,7 +125,10 @@ extern "C" int win32_host_run(Ctx* c, const char* exe_path) {
     Desktop desktop(initialW, initialH);
     s_desktop = &desktop;
     desktop.SetTaskbarHidden(true);
-    desktop.SetHostWindow(s_window, FallbackCaption(exe_path));
+    // A port's fl_window_title replaces, and locks out, the guest's own captions.
+    const char *title = &fl_window_title ? fl_window_title : nullptr;
+    const bool lockTitle = title && *title;
+    desktop.SetHostWindow(s_window, lockTitle ? title : FallbackCaption(exe_path), lockTitle);
 
     // Off-window software renderer: Vulkan alone presents to the window (HostCanvas.h).
     HostCanvas& canvas = GetHostCanvas();
