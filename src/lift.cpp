@@ -265,7 +265,7 @@ struct FuncEmitter {
         return "f" + std::to_string((-(d + 1)) & 7);
     }
 
-    std::string x87_sync(int d, uint8_t dirty) const {
+    std::string x87_sync(int d, uint8_t dirty, int ftag_hi) const {
         if (!x87_plan || !x87_plan->tracked) return "";
         std::string s;
         for (int k = 0; k < 8; ++k) {
@@ -281,7 +281,7 @@ struct FuncEmitter {
         }
         uint32_t set_m = 0, clr_m = 0;
         for (int L = 1; L <= d; ++L) set_m |= 1u << ((-L) & 7);
-        int clr_hi = x87_plan->has_calls ? x87_plan->max_sync_depth : 0;
+        int clr_hi = std::max(0, ftag_hi);
         for (int L = d + 1; L <= clr_hi; ++L) clr_m |= 1u << ((-L) & 7);
         if (set_m && clr_m) {
             s += "c->ftag=(c->ftag&~ftag_rot(" + hex32(clr_m) + ",rn_ftop0))|ftag_rot(" + hex32(set_m) + ",rn_ftop0); ";
@@ -404,9 +404,9 @@ struct FuncEmitter {
         std::string sync;
         if (x87_plan && x87_plan->tracked) {
             if (use_dispatch_sync && x87_plan->has_dispatch_depth) {
-                sync = x87_sync(x87_plan->dispatch_depth, x87_plan->dispatch_dirty);
+                sync = x87_sync(x87_plan->dispatch_depth, x87_plan->dispatch_dirty, x87_plan->dispatch_ftag_hi);
             } else if (x87_plan->depth_at.count(cur_addr)) {
-                sync = x87_sync(x87_plan->depth_at.at(cur_addr), x87_plan->dirty_at.at(cur_addr));
+                sync = x87_sync(x87_plan->depth_at.at(cur_addr), x87_plan->dirty_at.at(cur_addr), x87_plan->ftag_hi_at.at(cur_addr));
             }
         }
         std::string call = direct ? ("f_" + hexraw(target) + "(c);") : ("rn_call(c," + hex32(target) + ");");
@@ -439,7 +439,7 @@ struct FuncEmitter {
         resume_cases.insert(next_ip);
         need_resume = true;
         std::string sync = x87_active()
-            ? x87_sync(x87_plan->depth_at.at(cur_addr), x87_plan->dirty_at.at(cur_addr))
+            ? x87_sync(x87_plan->depth_at.at(cur_addr), x87_plan->dirty_at.at(cur_addr), x87_plan->ftag_hi_at.at(cur_addr))
             : "";
         out.push_back("CHK(esp-4,4," + hex32(cur_addr) + "); esp-=4; mst(rn_m,esp," + hex32(next_ip) + ",4); " + sync + save_ctx());
         if (direct) out.push_back("f_" + hexraw(direct) + "(c);");
@@ -1167,7 +1167,7 @@ struct FuncEmitter {
                     if (int r = pop_ret_stub_reg(img, t); r >= 0) {
                         // call {pop r32; ret}: r32 = return address, then the stub's ret returns from us.
                         static const char *regs[8] = {"eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"};
-                        std::string sync = x87_active() ? x87_sync(x87_plan->depth_at.at(cur_addr), x87_plan->dirty_at.at(cur_addr)) : "";
+                        std::string sync = x87_active() ? x87_sync(x87_plan->depth_at.at(cur_addr), x87_plan->dirty_at.at(cur_addr), x87_plan->ftag_hi_at.at(cur_addr)) : "";
                         out.push_back(std::string(regs[r]) + "=" + hex32(next_ip) + "; CHK(esp,4," + at + "); c->ret=mld(rn_m,esp,4); esp+=4; " + sync + "goto done;");
                         return;
                     }
@@ -1181,7 +1181,7 @@ struct FuncEmitter {
             }
             case X86_INS_RET: {
                 uint32_t popn = (x.op_count && x.operands[0].type == X86_OP_IMM) ? static_cast<uint32_t>(x.operands[0].imm) : 0;
-                std::string sync = x87_active() ? x87_sync(x87_plan->depth_at.at(cur_addr), x87_plan->dirty_at.at(cur_addr)) : "";
+                std::string sync = x87_active() ? x87_sync(x87_plan->depth_at.at(cur_addr), x87_plan->dirty_at.at(cur_addr), x87_plan->ftag_hi_at.at(cur_addr)) : "";
                 out.push_back("CHK(esp,4," + at + "); c->ret=mld(rn_m,esp,4); esp+=4+" + std::to_string(popn) + "; " + sync + "goto done;");
                 return;
             }
@@ -1193,7 +1193,7 @@ struct FuncEmitter {
                 if (cur_addr >= 6 && img.in_image(cur_addr - 6, sizeof longjmp_tail) &&
                     !std::memcmp(img.ptr(cur_addr - 6), longjmp_tail, sizeof longjmp_tail)) {
                     std::string target = read_op(x.operands[0]);
-                    std::string sync = x87_active() ? x87_sync(x87_plan->depth_at.at(cur_addr), x87_plan->dirty_at.at(cur_addr)) : "";
+                    std::string sync = x87_active() ? x87_sync(x87_plan->depth_at.at(cur_addr), x87_plan->dirty_at.at(cur_addr), x87_plan->ftag_hi_at.at(cur_addr)) : "";
                     out.push_back("c->jump_target=" + target + "; " + sync + "goto done;");
                     return;
                 }
@@ -1441,7 +1441,7 @@ LiftReport lift_image_impl(const Image &img, const Analysis &ana,
             }
             std::string dsync;
             if (plan && plan->tracked && plan->has_dispatch_depth) {
-                dsync = em.x87_sync(plan->dispatch_depth, plan->dispatch_dirty);
+                dsync = em.x87_sync(plan->dispatch_depth, plan->dispatch_dirty, plan->dispatch_ftag_hi);
             }
             sw += "} { " + dsync + save_ctx() + "rn_call(c,t1); if (c->jump_target && !c->halt) { " + load_ctx() + "goto resume; } return; }";
             em.need_resume = true;

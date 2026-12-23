@@ -15,19 +15,12 @@ unsigned char rn_ref_unmapped[1u << 20];
  * Weak, so every library that touches it can define it. */
 __attribute__((weak)) unsigned rn_checkpoint_work;
 
-static void call_impl(Ctx *c, uint32_t target) {
-    if (__atomic_load_n(&rn_checkpoint_work, __ATOMIC_ACQUIRE)) rn_thread_checkpoint(c);
+static __attribute__((noinline)) void call_miss(Ctx *c, uint32_t target,
+                                                uint32_t *c_addr, void (**c_fn)(Ctx *)) {
     if (target >= HOST_BASE) {
         rn_host_call(c, target);
         return;
     }
-    static struct { uint32_t addr; void (*fn)(Ctx *); } cache[1 << 14];
-    uint32_t slot = (target ^ (target >> 14)) & ((1u << 14) - 1u);
-    if (cache[slot].addr == target && cache[slot].fn) {
-        cache[slot].fn(c);
-        return;
-    }
-
     uint32_t lo = 0, hi = rn_fn_count;
     while (lo < hi) {
         uint32_t mid = lo + (hi - lo) / 2u;
@@ -35,8 +28,8 @@ static void call_impl(Ctx *c, uint32_t target) {
         else hi = mid;
     }
     if (lo < rn_fn_count && rn_fn_addr[lo] == target) {
-        cache[slot].addr = target;
-        cache[slot].fn = rn_fn_ptr[lo];
+        *c_addr = target;
+        *c_fn = rn_fn_ptr[lo];
         rn_fn_ptr[lo](c);
         return;
     }
@@ -48,10 +41,18 @@ static void call_impl(Ctx *c, uint32_t target) {
 
 void rn_call(Ctx *c, uint32_t target) {
     static _Thread_local unsigned depth;
+    static _Thread_local struct { uint32_t addr; void (*fn)(Ctx *); } cache[1 << 12];
     ++depth;
-    call_impl(c, target);
+    if (__builtin_expect(__atomic_load_n(&rn_checkpoint_work, __ATOMIC_ACQUIRE) != 0, 0))
+        rn_thread_checkpoint(c);
+    uint32_t slot = ((target * 2654435761u) >> 20) & ((1u << 12) - 1u);
+    if (__builtin_expect(cache[slot].addr == target && target != 0, 1)) {
+        cache[slot].fn(c);
+    } else {
+        call_miss(c, target, &cache[slot].addr, &cache[slot].fn);
+    }
     --depth;
-    if (!depth && c->jump_target && !c->halt) {
+    if (__builtin_expect(!depth && c->jump_target && !c->halt, 0)) {
         c->halt = 1;
         c->halt_at = c->jump_target;
         c->why = "no active longjmp continuation";

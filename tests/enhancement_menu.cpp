@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <string>
 
 static int changed = -1, captures = 0;
 static int key(SDL_Scancode scan, Uint32 type = SDL_EVENT_KEY_DOWN, Uint16 mod = 0, bool repeat = false) {
@@ -71,11 +72,49 @@ int main() {
         auto f = FlMenu::Snapshot(); assert(f && f->width == size.x && f->height == size.y);
         if (size.x == 640) { auto s = fl_menu_surface(); SDL_SaveBMP(s, "menu-preview-640.bmp"); SDL_DestroySurface(s); }
     }
+    // More rows than fit: a scrollbar that can be dragged.
+    SDL_SetWindowSize(window, 900, 650);
+    static int row = -1;
+    for (intptr_t i = 0; i < 14; ++i) {
+        std::string name = "Setting " + std::to_string(i + 1);
+        fl_menu_add_choice(("session.row" + std::to_string(i)).c_str(), 3, name.c_str(), "One of many.", "Off|On", 0, nullptr,
+                           [](int, void *index) { row = int((intptr_t)index); }, (void *)i);
+    }
+    for (int i = 0; i < 3; ++i) { key(SDL_SCANCODE_TAB); key(SDL_SCANCODE_TAB, SDL_EVENT_KEY_UP); }
+    fl_menu_tick();
+    auto mouse = [](Uint32 type, float x, float y) {
+        SDL_Event e{}; e.type = type;
+        if (type == SDL_EVENT_MOUSE_MOTION) { e.motion.x = x; e.motion.y = y; }
+        else { e.button.button = SDL_BUTTON_LEFT; e.button.x = x; e.button.y = y; }
+        fl_menu_event(&e); fl_menu_tick();
+    };
+    const SDL_Rect area{12 + 16, 12 + 136, 876 * 63 / 100, 300};
+    auto top = [&] {  // clicks the first row in view
+        mouse(SDL_EVENT_MOUSE_BUTTON_DOWN, area.x + 40, area.y + 12); mouse(SDL_EVENT_MOUSE_BUTTON_UP, area.x + 40, area.y + 12);
+        return row;
+    };
+    auto full = fl_menu_surface(); SDL_SaveBMP(full, "menu-preview-scroll.bmp");
+    // The bar is the column of the accent color at the right of the list.
+    int barX = -1, barY = -1;
+    for (int x = area.x + area.w - 12; x < area.x + area.w && barX < 0; ++x)
+        for (int y = area.y; y < area.y + 40; ++y) {
+            Uint8 r, g, b, alpha; SDL_ReadSurfacePixel(full, x, y, &r, &g, &b, &alpha);
+            if (r == 112 && g == 184 && b == 177) { barX = x + 2; barY = y + 5; break; }
+        }
+    SDL_DestroySurface(full);
+    assert(barX > 0 && top() == 0);
+    mouse(SDL_EVENT_MOUSE_BUTTON_DOWN, barX, barY); mouse(SDL_EVENT_MOUSE_MOTION, barX, 640);
+    full = fl_menu_surface(); SDL_SaveBMP(full, "menu-preview-scrolled.bmp"); SDL_DestroySurface(full);
+    mouse(SDL_EVENT_MOUSE_BUTTON_UP, barX, 640);
+    const int end = top(); assert(end > 0 && end < 14);
+    mouse(SDL_EVENT_MOUSE_MOTION, barX, 0); assert(top() == end);         // let go: no longer dragged
+    mouse(SDL_EVENT_MOUSE_BUTTON_DOWN, barX, barY); mouse(SDL_EVENT_MOUSE_BUTTON_UP, barX, barY);
+    assert(top() == 0);                                                    // a click beside the thumb
     fl_menu_shutdown(); setup(); assert(changed == 1); // per-game round trip
     fl_menu_shutdown();
     assert(captures >= 6);
     SDL_CloseJoystick(joystick); SDL_DetachVirtualJoystick(virtualId);
     SDL_DestroyWindow(window); SDL_Quit();
     std::filesystem::remove_all(config);
-    puts("Menu: toggle, repeat, controller chords, release isolation, layout, persistence passed");
+    puts("Menu: toggle, repeat, controller chords, release isolation, layout, scrollbar, persistence passed");
 }

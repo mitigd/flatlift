@@ -457,7 +457,7 @@ void analyze_x87_image(const Image &img,
         plan.depth_at[cfg.entry] = 0;
         q.push_back({cfg.entry, 0});
 
-        int min_d = 0, max_d = 0, max_sync_d = 0;
+        int min_d = 0, max_d = 0;
         bool saw_ret = false;
         int ret_d = 0;
         bool ret_consistent = true;
@@ -514,11 +514,9 @@ void analyze_x87_image(const Image &img,
                     }
                     min_d = std::min(min_d, d_after);
                     max_d = std::max(max_d, d_after);
-                    max_sync_d = std::max(max_sync_d, d_after);
                 } else if (allow_rebase && d == 0) {
                     // Synced to Ctx at d==0; after the call we rebase rn_ftop0 = c->ftop and
-                    // continue at relative depth 0. Sound as long as no prior call left ftag bits
-                    // above 0 (checked below) and all control-flow merges still agree on depth.
+                    // continue at relative depth 0. Per-PC ftag_hi resets to 0 after rebase.
                     plan.rebased_calls.insert(pc);
                     d_after = 0;
                 } else {
@@ -555,14 +553,9 @@ void analyze_x87_image(const Image &img,
             plan.fallback_reason = "depth range";
             return false;
         }
-        if (!plan.rebased_calls.empty() && max_sync_d > 0) {
-            plan.fallback_reason = "call depth";
-            return false;
-        }
 
         plan.min_depth = min_d;
         plan.max_depth = max_d;
-        plan.max_sync_depth = max_sync_d;
         plan.tracked = true;
         if (saw_ret && ret_consistent && plan.rebased_calls.empty()) {
             plan.has_net_depth = true;
@@ -601,6 +594,7 @@ void analyze_x87_image(const Image &img,
         for (const auto &[pc, _] : plan.depth_at) {
             reachable.push_back(pc);
             plan.dirty_at[pc] = 0;
+            plan.ftag_hi_at[pc] = 0;
             plan.live_in[pc] = 0;
         }
         for (uint32_t pc : reachable) {
@@ -641,13 +635,50 @@ void analyze_x87_image(const Image &img,
             }
         }
 
-        // Union dirty across all indirect jumps for dispatch:
+        // Forward dataflow: ftag_hi_at[pc] (highest positive level >= 1 set in c->ftag
+        // by a call in the current rebase epoch and not yet cleared by a lower-depth sync).
+        {
+            std::deque<uint32_t> wl(reachable.begin(), reachable.end());
+            std::unordered_set<uint32_t> in_wl(reachable.begin(), reachable.end());
+            while (!wl.empty()) {
+                uint32_t pc = wl.front();
+                wl.pop_front();
+                in_wl.erase(pc);
+
+                const auto &node = cfg.nodes.at(pc);
+                int hi_out = plan.ftag_hi_at[pc];
+                if (node.is_call) {
+                    if (plan.rebased_calls.count(pc)) {
+                        hi_out = 0;
+                    } else {
+                        int cdelta = 0;
+                        resolve_call_delta(node.call_target, node.iat_slot, cdelta);
+                        hi_out = std::max(0, plan.depth_at[pc] + cdelta);
+                    }
+                }
+
+                for (uint32_t s : node.local_succs) {
+                    if (!plan.depth_at.count(s)) continue;
+                    if (hi_out > plan.ftag_hi_at[s]) {
+                        plan.ftag_hi_at[s] = hi_out;
+                        if (in_wl.insert(s).second) wl.push_back(s);
+                    }
+                }
+            }
+        }
+
+        // Union dirty and ftag_hi across all indirect jumps for dispatch:
         if (plan.has_dispatch_depth) {
             uint8_t dd = 0;
+            int dhi = 0;
             for (uint32_t pc : reachable) {
-                if (cfg.nodes.at(pc).is_ijmp) dd |= plan.dirty_at[pc];
+                if (cfg.nodes.at(pc).is_ijmp) {
+                    dd |= plan.dirty_at[pc];
+                    dhi = std::max(dhi, plan.ftag_hi_at[pc]);
+                }
             }
             plan.dispatch_dirty = dd;
+            plan.dispatch_ftag_hi = dhi;
         }
 
         // Backward dataflow: live_in[pc]

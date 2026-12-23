@@ -59,15 +59,16 @@ struct X87FuncPlan {
     std::string fallback_reason;
     int min_depth = 0;
     int max_depth = 0;
-    int max_sync_depth = 0;
     bool has_net_depth = false;
     int net_depth = 0;
     bool has_dispatch_depth = false;
     int dispatch_depth = 0;
     uint8_t dispatch_dirty = 0;
+    int dispatch_ftag_hi = 0;
     uint8_t used_slots = 0;
     std::unordered_set<uint32_t> rebased_calls;
     std::unordered_map<uint32_t, int> depth_at;
+    std::unordered_map<uint32_t, int> ftag_hi_at;
     std::unordered_map<uint32_t, uint8_t> dirty_at;
     std::unordered_map<uint32_t, uint8_t> live_in;
 };

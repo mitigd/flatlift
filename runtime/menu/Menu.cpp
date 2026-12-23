@@ -57,6 +57,9 @@ int tab, selection[5]{}, scroll[5]{}, pointerX, pointerY;
 int canvasW, canvasH;
 float uiScale;
 SDL_Rect panel, list, closeRect, tabRects[5];
+SDL_Rect bar, thumb;  // of the list's scrollbar; empty when every row fits
+int barRows;          // rows shown at once
+int barGrab = -1;     // where the thumb is held, or -1
 std::vector<std::pair<SDL_Rect, int>> hits;
 TTF_Font *font, *titleFont, *smallFont;
 int fontPixels;
@@ -72,6 +75,7 @@ constexpr const char *tabs[] = {"Display", "Performance", "Input", "Game", "Help
 constexpr SDL_Color surface{24, 31, 43, 200}, raised{33, 43, 57, 215};
 constexpr SDL_Color ink{185, 198, 208, 255}, muted{132, 151, 169, 255};
 constexpr SDL_Color accent{112, 184, 177, 255}, selected{42, 65, 75, 220};
+constexpr SDL_Color track{52, 66, 82, 255};
 
 std::vector<Row>& activeRows() { return browsing ? fileRows : rows; }
 int& currentSelection() { return browsing ? fileSelection : selection[tab]; }
@@ -125,6 +129,7 @@ void setOpen(bool on) {
         padInput ? SDL_HideCursor() : SDL_ShowCursor();
     } else {
         opened.store(false, std::memory_order_release);
+        barGrab = -1;
         publish(nullptr);
         cursorBefore ? SDL_ShowCursor() : SDL_HideCursor();
         if (!focusLost && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS)) {
@@ -155,6 +160,15 @@ void change(int direction) {
     bool transient = r.id.starts_with("session.");
     callback(value, userdata);
     if (!wasBrowsing && !transient) save();
+    dirty = true;
+}
+void scrollTo(int y) {
+    int total = int(visibleRows().size()), last = total - barRows, travel = bar.h - thumb.h;
+    if (bar.h <= 0 || last <= 0 || travel <= 0) return;
+    int top = std::clamp(y - barGrab - bar.y, 0, travel);
+    currentScroll() = (top * last + travel / 2) / travel;
+    // The selected row has to stay in view: it goes along.
+    currentSelection() = std::clamp(currentSelection(), currentScroll(), currentScroll() + barRows - 1);
     dirty = true;
 }
 void navigate(int action) {
@@ -285,13 +299,16 @@ void render() {
     auto indices = visibleRows();
     int rowHeight = px(44), count = std::max(1, list.h / rowHeight);
     hits.clear();
+    bar = thumb = {};
     if (!indices.empty()) {
         currentSelection() = std::clamp(currentSelection(), 0, int(indices.size()) - 1);
         currentScroll() = std::clamp(currentScroll(), std::max(0, currentSelection() - count + 1), currentSelection());
+        bool scrolls = int(indices.size()) > count;
+        int rowWidth = list.w - (scrolls ? px(18) : 0);
         SDL_SetSurfaceClipRect(s, &list);
         for (int i = currentScroll(); i < int(indices.size()) && i < currentScroll() + count; ++i) {
             const Row& r = activeRows()[indices[i]];
-            SDL_Rect box{list.x, list.y + (i - currentScroll()) * rowHeight, list.w, rowHeight - px(3)};
+            SDL_Rect box{list.x, list.y + (i - currentScroll()) * rowHeight, rowWidth, rowHeight - px(3)};
             SDL_SetSurfaceClipRect(s, &box);
             if (i == currentSelection()) {
                 rect(s, box, selected);
@@ -304,8 +321,15 @@ void render() {
             hits.push_back({box, i});
         }
         SDL_SetSurfaceClipRect(s, nullptr);
-        if (int(indices.size()) > count)
-            rect(s, {list.x + list.w - px(3), list.y + currentSelection() * (list.h - px(12)) / std::max(1, int(indices.size()) - 1), px(3), px(12)}, accent);
+        if (scrolls) {
+            int total = int(indices.size()), height = std::min(count * rowHeight - px(3), list.h);
+            barRows = count;
+            bar = {list.x + list.w - px(10), list.y, px(10), height};
+            thumb = {bar.x, 0, bar.w, std::max(px(24), height * count / total)};
+            thumb.y = bar.y + currentScroll() * (height - thumb.h) / (total - count);
+            rect(s, bar, track);
+            rect(s, {thumb.x + px(2), thumb.y + px(2), thumb.w - px(4), thumb.h - px(4)}, accent);
+        }
         const Row& r = activeRows()[indices[currentSelection()]];
         int hx = wide ? list.x + list.w + px(24) : list.x + px(6);
         int hy = wide ? list.y + px(10) : list.y + list.h + px(12);
@@ -561,13 +585,22 @@ extern "C" int fl_menu_event(const SDL_Event *input) {
         device(false);
         int b = e.button.button;
         bool previous = b < 8 && blockedMouse[b];
-        if (e.type == SDL_EVENT_MOUSE_BUTTON_UP) { if (b < 8) blockedMouse[b] = false; return opened || previous; }
+        if (e.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+            if (b < 8) blockedMouse[b] = false;
+            if (b == SDL_BUTTON_LEFT) barGrab = -1;
+            return opened || previous;
+        }
         if (!opened) return previous;
         if (b < 8) blockedMouse[b] = true;
         if (b != SDL_BUTTON_LEFT) return 1;
         int x = e.button.x, y = e.button.y;
         if (inside(closeRect, x, y)) { setOpen(false); return 1; }
         for (int i = 0; i < 5; ++i) if (!browsing && inside(tabRects[i], x, y)) { tab = i; dirty = true; return 1; }
+        if (inside(bar, x, y)) {  // beside the thumb: bring its middle there
+            barGrab = inside(thumb, x, y) ? y - thumb.y : thumb.h / 2;
+            scrollTo(y);
+            return 1;
+        }
         for (auto [box, index] : hits) if (inside(box, x, y)) {
             currentSelection() = index;
             change(x >= box.x + box.w * 92 / 100 ? 1 : x >= box.x + box.w * 60 / 100 ? -1 : 1);
@@ -578,6 +611,7 @@ extern "C" int fl_menu_event(const SDL_Event *input) {
     if (e.type == SDL_EVENT_MOUSE_MOTION && opened) {
         device(false);
         pointerX = e.motion.x; pointerY = e.motion.y;
+        if (barGrab >= 0) { scrollTo(pointerY); return 1; }
         for (auto [box, index] : hits) if (inside(box, pointerX, pointerY) && currentSelection() != index) {
             currentSelection() = index; dirty = true;
         }
